@@ -144,6 +144,16 @@ export function createFieldTexture(): THREE.CanvasTexture {
   text(END_ZONE_LABELS.defense.text, 0, END_ZONE_LABELS.defense.z, Math.round(6.2 * S), END_ZONE_LABELS.defense.fill, 42 * S);
   text(END_ZONE_LABELS.offense.text, 0, END_ZONE_LABELS.offense.z, Math.round(6.2 * S), END_ZONE_LABELS.offense.fill, 42 * S);
 
+  // Fine speckle over everything, so the turf and paint read as grass instead of flat color.
+  ctx.save();
+  for (let i = 0; i < 70000; i += 1) {
+    const gx = Math.random() * width;
+    const gy = Math.random() * height;
+    ctx.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.07)';
+    ctx.fillRect(gx, gy, 2 + Math.random() * 2, 2 + Math.random() * 2);
+  }
+  ctx.restore();
+
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.wrapS = THREE.ClampToEdgeWrapping;

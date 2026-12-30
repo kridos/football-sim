@@ -2,9 +2,13 @@ import { useEffect, useMemo, useRef } from 'react';
 import type { RefObject } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { HUSKIES_GOLD_BRIGHT, HUSKIES_PURPLE } from '../data/teams';
+import { HUSKIES_GOLD, HUSKIES_GOLD_BRIGHT, HUSKIES_PURPLE } from '../data/teams';
 import { Field } from '../scene/Field';
+import { FootballMesh } from '../scene/Football';
 import { PlayerFigure } from '../scene/PlayerFigure';
+import { advanceRunPhase, applyRigPose, type RigJoints } from '../scene/playerRig';
+import { GraphicsSetup, SCENE_FOG, SceneLights } from '../scene/Scene';
+import { Stadium } from '../scene/Stadium';
 import { getBodyMaterial } from '../scene/textures';
 import { applyEasing } from '../sim/easing';
 import { METERS_TO_YARDS } from '../sim/units';
@@ -43,16 +47,6 @@ function GameDriver({ sim, keysRef }: { sim: GameSim; keysRef: RefObject<MoveInp
     sim.step(Math.min(delta, 0.1), keysRef.current);
   });
   return null;
-}
-
-function GameLights() {
-  return (
-    <>
-      <hemisphereLight args={['#dbeafe', '#1f3b2a', 1.25]} />
-      <directionalLight position={[35, 70, -25]} intensity={2.6} color="#fff7e6" />
-      <directionalLight position={[-40, 45, 90]} intensity={0.7} color="#bcd7ff" />
-    </>
-  );
 }
 
 /**
@@ -140,12 +134,14 @@ function CameraRig({ sim, cameraMode }: { sim: GameSim; cameraMode: CameraMode }
 function GamePlayers({ sim, cameraMode }: { sim: GameSim; cameraMode: CameraMode }) {
   const tracks = useMemo(() => [...sim.play.offense, ...sim.play.defense], [sim]);
   const groups = useRef(new Map<string, THREE.Group>());
+  const phases = useRef(new Map<string, number>());
   const modeRef = useRef(cameraMode);
   modeRef.current = cameraMode;
 
-  useFrame(() => {
+  useFrame((_, delta) => {
     const snap = sim.getSnapshot();
     const firstPerson = modeRef.current === 'first';
+    const dt = Math.min(delta, 0.1);
     for (const p of snap.players) {
       const g = groups.current.get(p.id);
       if (!g) continue;
@@ -153,6 +149,12 @@ function GamePlayers({ sim, cameraMode }: { sim: GameSim; cameraMode: CameraMode
       g.rotation.y = p.yaw;
       // In first-person the camera is inside the controlled player's helmet.
       g.visible = !(firstPerson && p.id === snap.controlledId);
+
+      const rig = g.userData.rig as RigJoints | undefined;
+      if (!rig) continue;
+      const phase = advanceRunPhase(phases.current.get(p.id) ?? 0, p.speedYds, dt);
+      phases.current.set(p.id, phase);
+      applyRigPose(rig, p.speedYds, phase);
     }
   });
 
@@ -181,7 +183,6 @@ function GameBallView({ sim, cameraMode, role }: { sim: GameSim; cameraMode: Cam
   const roleRef = useRef(role);
   roleRef.current = role;
 
-  const leather = useMemo(() => new THREE.MeshStandardMaterial({ color: '#7c2d12', roughness: 0.65, metalness: 0.02 }), []);
   const trail = useMemo(() => {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(GAME.trailMax * 3), 3));
@@ -232,9 +233,7 @@ function GameBallView({ sim, cameraMode, role }: { sim: GameSim; cameraMode: Cam
   return (
     <>
       <group ref={ballRef} visible={false}>
-        <mesh material={leather} scale={[1, 1, 1.45]}>
-          <sphereGeometry args={[0.095, 14, 10]} />
-        </mesh>
+        <FootballMesh />
       </group>
       <primitive object={trail} />
     </>
@@ -248,8 +247,7 @@ function FirstPersonHands({ sim, cameraMode }: { sim: GameSim; cameraMode: Camer
   const modeRef = useRef(cameraMode);
   modeRef.current = cameraMode;
   const sleeve = useMemo(() => getBodyMaterial(HUSKIES_PURPLE, 0.75, 0.02), []);
-  const glove = useMemo(() => getBodyMaterial(HUSKIES_GOLD_BRIGHT, 0.6, 0.05), []);
-  const leather = useMemo(() => new THREE.MeshStandardMaterial({ color: '#7c2d12', roughness: 0.65, metalness: 0.02 }), []);
+  const glove = useMemo(() => getBodyMaterial(HUSKIES_GOLD, 0.6, 0.05), []);
 
   useFrame(() => {
     const group = groupRef.current;
@@ -268,13 +266,11 @@ function FirstPersonHands({ sim, cameraMode }: { sim: GameSim; cameraMode: Camer
       <mesh material={sleeve} position={[0.66, -0.66, -0.72]} rotation={[-0.55, -0.5, 0.3]}>
         <capsuleGeometry args={[0.075, 0.44, 4, 10]} />
       </mesh>
-      <mesh material={glove} position={[0.45, -0.42, -0.94]} scale={[1, 0.85, 1.1]}>
-        <sphereGeometry args={[0.105, 12, 10]} />
+      <mesh material={glove} position={[0.5, -0.46, -0.98]} scale={[0.9, 0.78, 1.05]}>
+        <sphereGeometry args={[0.1, 14, 12]} />
       </mesh>
-      <group position={[0.45, -0.34, -1.02]} rotation={[0.25, 0.35, 0.6]}>
-        <mesh material={leather} scale={[1, 1, 1.5]}>
-          <sphereGeometry args={[0.1, 16, 12]} />
-        </mesh>
+      <group position={[0.46, -0.39, -1.08]} rotation={[0.25, 0.35, 0.6]} scale={0.82}>
+        <FootballMesh />
       </group>
     </group>
   );
@@ -284,13 +280,17 @@ export function GameScene({ sim, cameraMode, keysRef }: GameSceneProps) {
   return (
     <Canvas
       dpr={[1, 2]}
+      shadows
       camera={{ fov: 60, near: 0.05, far: 700, position: [0, 3.1, -9] }}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
     >
-      <color attach="background" args={['#0a1424']} />
+      <color attach="background" args={['#9dbede']} />
+      <fog attach="fog" args={[SCENE_FOG.color, SCENE_FOG.near, SCENE_FOG.far]} />
+      <GraphicsSetup />
       <GameDriver sim={sim} keysRef={keysRef} />
       <CameraRig sim={sim} cameraMode={cameraMode} />
-      <GameLights />
+      <SceneLights />
+      <Stadium />
       <Field />
       <GamePlayers sim={sim} cameraMode={cameraMode} />
       <GameBallView sim={sim} cameraMode={cameraMode} role={sim.role} />

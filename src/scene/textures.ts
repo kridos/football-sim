@@ -13,6 +13,7 @@ const jerseyTextures = new Map<string, THREE.CanvasTexture>();
 const labelTextures = new Map<string, THREE.CanvasTexture>();
 const materials = new Map<string, THREE.MeshStandardMaterial>();
 const numberPlateMaterials = new Map<string, THREE.MeshStandardMaterial>();
+const helmetMaterials = new Map<string, THREE.MeshPhysicalMaterial>();
 
 function createCanvas(width: number, height: number): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } {
   const canvas = document.createElement('canvas');
@@ -136,6 +137,22 @@ export function getBodyMaterial(color: string, roughness = 0.72, metalness = 0.0
   if (cached) return cached;
   const material = new THREE.MeshStandardMaterial({ color, roughness, metalness });
   materials.set(key, material);
+  return material;
+}
+
+/** Cached clear-coated helmet material, so helmets catch glossy highlights. */
+export function getHelmetMaterial(color: string): THREE.MeshPhysicalMaterial {
+  const key = `helmet|${color}`;
+  const cached = helmetMaterials.get(key);
+  if (cached) return cached;
+  const material = new THREE.MeshPhysicalMaterial({
+    color,
+    roughness: 0.3,
+    metalness: 0.15,
+    clearcoat: 1,
+    clearcoatRoughness: 0.12,
+  });
+  helmetMaterials.set(key, material);
   return material;
 }
 
