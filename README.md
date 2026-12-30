@@ -32,6 +32,6 @@ npm run build
 
 ## Hosting
 
-GitHub Pages serves the `dist` folder. Every push to `main` starts the workflow in `.github/workflows/deploy.yml`. The workflow runs `npm ci` and `npm run build` (type check plus Vite build), then deploys `dist` to GitHub Pages. You can also start it by hand from the Actions tab (Run workflow).
+GitHub Pages serves the `dist` folder. Every push to `main` starts the workflow in `.github/workflows/deploy.yml`. The workflow runs `npm ci`, `npm test`, and `npm run build` (type check plus Vite build), then deploys `dist` to GitHub Pages. You can also start it by hand from the Actions tab (Run workflow).
 
 The repository Pages setting uses **GitHub Actions** as the source.
