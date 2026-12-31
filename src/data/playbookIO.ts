@@ -1,4 +1,4 @@
-import type { PlayDocument } from '../types/play';
+import { PLAY_UNITS, playUnit, type PlayDocument } from '../types/play';
 import { validatePlay } from './playIO';
 
 /**
@@ -50,6 +50,11 @@ export function addPlayEntry(
     playbook: { ...playbook, entries: [...playbook.entries, { id: play.id, addedAt: now, play }] },
     action: 'added',
   };
+}
+
+/** Saved plays split into Offense, Defense and Special Teams, in the order they were added. */
+export function groupByUnit(entries: PlaybookEntry[]) {
+  return PLAY_UNITS.map((unit) => ({ ...unit, entries: entries.filter((e) => playUnit(e.play) === unit.id) }));
 }
 
 export function removePlayEntry(playbook: PlaybookDocument, entryId: string): PlaybookDocument {

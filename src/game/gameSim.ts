@@ -1,7 +1,8 @@
 import { ballPositionAt, solveLeadPass } from '../sim/ballistics';
+import { evaluateWithContact, type ContactPlayerFrame } from '../sim/contact';
 import { evaluatePlayAtTime, type PlayerFrame } from '../sim/evaluate';
 import { FIELD, GRAVITY, clamp, mToYd, ydToM } from '../sim/units';
-import type { PlayDocument, Vec3 } from '../types/play';
+import { ballOnYard, type PlayDocument, type Vec3 } from '../types/play';
 
 /**
  * Interactive game simulation (QB mode and receiver mode).
@@ -58,17 +59,20 @@ export const GAME = {
   pickRadiusYds: 0.6,
   /** How long a catch press stays armed (seconds). */
   catchArmSeconds: 0.65,
-  aimYawPerPx: 0.0032,
-  aimPitchPerPx: 0.0024,
-  aimYawLimit: 1.75,
+  /** Same scale on both axes, so a diagonal mouse move is a diagonal on screen. */
+  aimYawPerPx: 0.0022,
+  aimPitchPerPx: 0.0022,
   aimPitchMin: -0.75,
   aimPitchMax: 0.55,
   /** Receivers within this angle of the aim direction are targeted. */
-  targetAngleRad: 0.24,
+  targetAngleRad: 0.16,
   maxStepSeconds: 0.25,
   moveBounds: { maxAbsX: 26.2, minZ: -9.5, maxZ: 70 },
-  freeThrowYds: 20,
-  freeThrowAngleRad: 0.3,
+  /** Free throws (no receiver under the reticle) land where the reticle meets the turf, within these limits. */
+  freeThrowMinYds: 4,
+  freeThrowMaxYds: 50,
+  /** Closest a WASD player can get to another player. Below pickRadiusYds, so tight coverage still matters. */
+  bodyYds: 0.55,
   trailMax: 40,
 } as const;
 
@@ -124,7 +128,7 @@ export interface GameSnapshot {
   time: number;
   snapTime: number;
   phase: GamePhase;
-  players: PlayerFrame[];
+  players: ContactPlayerFrame[];
   controlledId: string;
   role: GameRoleId;
   ball: GameBallState;
@@ -251,7 +255,7 @@ export class GameSim {
   private aimPitch = -0.05;
   /** Manual movement override for the controlled player (WASD only). */
   private ctrl: { x: number; z: number; vx: number; vz: number } | null = null;
-  private players: PlayerFrame[] = [];
+  private players: ContactPlayerFrame[] = [];
   private ballState: 'held' | 'air' | 'dead' = 'held';
   private ballPosM: Vec3 = [0, 0, 0];
   private release: { origin: Vec3; vel: Vec3; time: number; targetId: string | null } | null = null;
@@ -332,7 +336,9 @@ export class GameSim {
    */
   aim(dxPx: number, dyPx: number): void {
     if (!Number.isFinite(dxPx) || !Number.isFinite(dyPx)) return;
-    this.aimYaw = clamp(this.aimYaw - dxPx * GAME.aimYawPerPx, -GAME.aimYawLimit, GAME.aimYawLimit);
+    // No limit: you can look all the way around. Wrapped to -PI..PI.
+    const yaw = this.aimYaw - dxPx * GAME.aimYawPerPx;
+    this.aimYaw = Math.atan2(Math.sin(yaw), Math.cos(yaw));
     this.aimPitch = clamp(this.aimPitch - dyPx * GAME.aimPitchPerPx, GAME.aimPitchMin, GAME.aimPitchMax);
     this.snapshotState = this.buildSnapshot();
   }
@@ -426,12 +432,23 @@ export class GameSim {
       ctrl.vz = 0;
     }
     const bounds = GAME.moveBounds;
-    ctrl.x = clamp(ctrl.x + ctrl.vx * step, -bounds.maxAbsX, bounds.maxAbsX);
-    ctrl.z = clamp(ctrl.z + ctrl.vz * step, bounds.minZ, bounds.maxZ);
+    ctrl.x += ctrl.vx * step;
+    ctrl.z += ctrl.vz * step;
+    for (const p of this.players) {
+      if (p.id === this.controlledId) continue;
+      const dx = ctrl.x - p.x;
+      const dz = ctrl.z - p.z;
+      const d = Math.hypot(dx, dz);
+      if (d >= GAME.bodyYds || d < 1e-6) continue;
+      ctrl.x = p.x + (dx / d) * GAME.bodyYds;
+      ctrl.z = p.z + (dz / d) * GAME.bodyYds;
+    }
+    ctrl.x = clamp(ctrl.x, -bounds.maxAbsX, bounds.maxAbsX);
+    ctrl.z = clamp(ctrl.z, bounds.minZ, bounds.maxZ);
   }
 
   private refresh(): void {
-    const base = evaluatePlayAtTime(this.play, this.time);
+    const base = evaluateWithContact(this.play, this.time);
     const players = base.players.map((p) => ({ ...p }));
     const baseControlled = base.players.find((p) => p.id === this.controlledId);
     const controlled = players.find((p) => p.id === this.controlledId);
@@ -502,7 +519,7 @@ export class GameSim {
         clamp(this.ctrl.z + this.ctrl.vz * dt, bounds.minZ, bounds.maxZ),
       ];
     }
-    const frame = evaluatePlayAtTime(this.play, futureTime);
+    const frame = evaluateWithContact(this.play, futureTime);
     const p = frame.players.find((q) => q.id === id);
     return p ? [p.x, p.z] : [0, 0];
   }
@@ -545,16 +562,18 @@ export class GameSim {
     if (kind === 'ai' && !launch) return; // try again next step
 
     if (!launch) {
-      // No receiver under the reticle: free throw toward the aim point.
-      const dirX = Math.sin(this.aimYaw);
-      const dirZ = Math.cos(this.aimYaw);
-      const distM = ydToM(GAME.freeThrowYds);
-      const flight = distM / (GAME.passSpeedMps * Math.cos(GAME.freeThrowAngleRad));
-      launch = [
-        (dirX * distM) / flight,
-        (GAME.catchHeightM - origin[1]) / flight + 0.5 * 9.81 * flight,
-        (dirZ * distM) / flight,
-      ];
+      // No receiver under the reticle: throw to the spot of turf the reticle covers.
+      const reachM = this.aimPitch < -0.01 ? GAME.eyeHeightM / Math.tan(-this.aimPitch) : Infinity;
+      const distM = clamp(reachM, ydToM(GAME.freeThrowMinYds), ydToM(GAME.freeThrowMaxYds));
+      const solution = solveLeadPass({
+        qbPos: origin,
+        receiverPos: [origin[0] + Math.sin(this.aimYaw) * distM, 0, origin[2] + Math.cos(this.aimYaw) * distM],
+        receiverVel: [0, 0, 0],
+        passSpeed: GAME.passSpeedMps,
+        maxFlightTime: 7,
+      });
+      if (!solution) return;
+      launch = solution.launchVelocity;
       targetId = null;
     }
 
@@ -582,8 +601,8 @@ export class GameSim {
 
     if (
       Math.abs(ballX) > FIELD.halfWidthYds + 0.3 ||
-      ballZ > FIELD.defenseEndZoneBackZ ||
-      ballZ < FIELD.offenseEndZoneBackZ - 0.3
+      ballZ > FIELD.defenseEndZoneBackZ - ballOnYard(this.play) ||
+      ballZ < FIELD.offenseEndZoneBackZ - ballOnYard(this.play)
     ) {
       this.finish('out-of-bounds', {});
       return;

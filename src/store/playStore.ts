@@ -2,15 +2,14 @@ import { useSyncExternalStore } from 'react';
 import { create } from 'zustand';
 import { loadPlayFromStorage } from '../data/playIO';
 import { SAMPLE_PLAY } from '../data/samplePlay';
-import { buildStarterPlay, type StarterConceptId, type StarterCoverage } from '../data/starterPlays';
 import { duplicatePlay as duplicatePlayDoc, flipPlayHorizontal, updateWaypointInPlay } from '../sim/routeOps';
 import { updateSegmentTimesInPlay, type SegmentTimes } from '../sim/timelineOps';
 import { clamp } from '../sim/units';
-import type { PlayDocument, Vec2 } from '../types/play';
+import type { PlayDocument, PlayUnit, Vec2 } from '../types/play';
 import { playbackClock } from './playbackClock';
 
 /** Top-level screens: 3D studio editor, 2D playbook editor, interactive game. */
-export type AppScreen = 'studio' | 'playbook' | 'game';
+export type AppScreen = 'studio' | 'playbook' | 'learn' | 'game';
 
 export type PlaybackSpeed = 0.25 | 0.5 | 1;
 export const PLAYBACK_SPEEDS: PlaybackSpeed[] = [0.25, 0.5, 1];
@@ -47,6 +46,9 @@ interface PlayStoreState {
   selectedSegment: SelectedSegment | null;
   /** Starter play library panel. Exclusive with editMode. */
   libraryOpen: boolean;
+  /** Dashed route lines on the Studio field. */
+  showRoutes: boolean;
+  toggleRoutes: () => void;
   /** On-field route editor: shows waypoint handles for editingPlayerId. */
   editMode: boolean;
   editingPlayerId: string | null;
@@ -70,8 +72,8 @@ interface PlayStoreState {
   updateSegmentTimes: (playerId: string, segmentId: string, times: SegmentTimes) => void;
   /** Move one waypoint to a field position. Creates a new play document. */
   updateWaypoint: (playerId: string, segmentId: string, waypointIndex: number, point: Vec2) => void;
-  /** Swap the play for a starter concept + coverage. Pauses at 0:00. */
-  loadStarter: (conceptId: StarterConceptId, coverage: StarterCoverage) => void;
+  /** Move the play to another playbook section. */
+  setUnit: (unit: PlayUnit) => void;
   toggleLibrary: () => void;
   closeLibrary: () => void;
   toggleEditMode: () => void;
@@ -99,6 +101,7 @@ export const usePlayStore = create<PlayStoreState>((set, get) => ({
   drawerOpen: true,
   selectedSegment: null,
   libraryOpen: false,
+  showRoutes: true,
   editMode: false,
   editingPlayerId: null,
   notice: null,
@@ -165,10 +168,9 @@ export const usePlayStore = create<PlayStoreState>((set, get) => ({
       return play === state.play ? state : { play };
     }),
 
-  loadStarter: (conceptId, coverage) => {
-    get().setPlay(buildStarterPlay(conceptId, coverage));
-    set({ libraryOpen: false });
-  },
+  setUnit: (unit) => set((state) => ({ play: { ...state.play, unit } })),
+
+  toggleRoutes: () => set((state) => ({ showRoutes: !state.showRoutes })),
 
   toggleLibrary: () =>
     set((state) => ({

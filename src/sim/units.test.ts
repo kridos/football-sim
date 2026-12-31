@@ -30,7 +30,7 @@ describe('units', () => {
     expect(FIELD.halfWidthYds).toBeCloseTo(26.6667, 3);
     expect(FIELD.offenseEndZoneBackZ).toBe(-10);
     expect(FIELD.defenseEndZoneBackZ).toBe(110);
-    expect(FIELD.hashFromCenterYds).toBe(20.5);
+    expect(FIELD.hashFromCenterYds).toBeCloseTo(20 / 3, 9);
     expect(GRAVITY).toBe(9.81);
   });
 

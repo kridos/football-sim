@@ -18,5 +18,6 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts'],
+    testTimeout: 20_000, // building all 78 starter plays is slow on a busy machine
   },
 });

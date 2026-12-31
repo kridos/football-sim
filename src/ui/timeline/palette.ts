@@ -18,6 +18,7 @@ export const EVENT_COLORS: Record<EventType, string> = {
   THROW_WINDOW_START: '#34d399',
   THROW_WINDOW_END: '#059669',
   PASS_RELEASE: '#e879f9',
+  KICK: '#fb923c',
 };
 
 export const EVENT_LABELS: Record<EventType, string> = {
@@ -26,4 +27,5 @@ export const EVENT_LABELS: Record<EventType, string> = {
   THROW_WINDOW_START: 'Window opens',
   THROW_WINDOW_END: 'Window closes',
   PASS_RELEASE: 'Pass release',
+  KICK: 'Kick',
 };

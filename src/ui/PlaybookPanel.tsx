@@ -1,8 +1,10 @@
 import { useRef, useState } from 'react';
-import { downloadPlaybookJson, parsePlaybookJson, type PlaybookDocument } from '../data/playbookIO';
+import { downloadPlaybookJson, groupByUnit, parsePlaybookJson, type PlaybookDocument } from '../data/playbookIO';
 import { usePlaybookStore } from '../store/playbookStore';
 import { usePlayStore } from '../store/playStore';
+import { playUnit } from '../types/play';
 import { PrintPreview } from './PrintPreview';
+import { UnitTabs } from './UnitTabs';
 
 const BUTTON =
   'flex h-7 items-center justify-center rounded-lg px-2.5 text-[11px] font-semibold ring-1 ring-white/10 transition active:scale-95';
@@ -15,6 +17,7 @@ const BUTTON_IDLE = `${BUTTON} bg-slate-900 text-slate-300 hover:bg-slate-800 ho
 export function PlaybookPanel() {
   const play = usePlayStore((state) => state.play);
   const setPlay = usePlayStore((state) => state.setPlay);
+  const setUnit = usePlayStore((state) => state.setUnit);
   const setNotice = usePlayStore((state) => state.setNotice);
   const playbook = usePlaybookStore((state) => state.playbook);
   const addPlay = usePlaybookStore((state) => state.addPlay);
@@ -82,11 +85,16 @@ export function PlaybookPanel() {
         />
       </label>
 
+      <div className="mt-3">
+        <div className="mb-1 text-[11px] text-slate-400">Save this play under</div>
+        <UnitTabs value={playUnit(play)} onChange={setUnit} label="Save this play under" />
+      </div>
+
       <button
         type="button"
         onClick={addCurrent}
         title={saved ? 'This play is already saved: save again to update it' : 'Save the current play in the playbook'}
-        className="mt-3 flex h-8 w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-400 px-3 text-xs font-bold text-slate-950 transition hover:bg-emerald-300 active:scale-95"
+        className="mt-3 flex h-8 w-full shrink-0 items-center justify-center gap-1.5 rounded-lg bg-emerald-400 px-3 text-xs font-bold text-slate-950 transition hover:bg-emerald-300 active:scale-95"
       >
         {saved ? 'Update saved play' : 'Add current play'}
       </button>
@@ -129,53 +137,65 @@ export function PlaybookPanel() {
           No saved plays yet. Pick a play, edit it here, then press "Add current play".
         </p>
       ) : (
-        <ul className="mt-2 space-y-1.5" aria-label="Saved plays">
-          {playbook.entries.map((entry, index) => {
-            const isCurrent = entry.id === play.id;
-            return (
-              <li
-                key={entry.id}
-                data-play-id={entry.id}
-                className={`rounded-lg border p-2 ${
-                  isCurrent ? 'border-emerald-400/50 bg-emerald-400/[0.06]' : 'border-slate-800 bg-slate-900/60'
-                }`}
-              >
-                <div className="flex items-start gap-1.5">
-                  <span className="mt-0.5 w-4 shrink-0 text-[10px] font-bold tabular-nums text-slate-500">
-                    {index + 1}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-xs font-semibold text-slate-100" title={entry.play.name}>
-                      {entry.play.name}
-                    </div>
-                    <div className="text-[10px] text-slate-400">
-                      {entry.play.coverageTag} · {entry.play.category}
-                    </div>
-                  </div>
-                </div>
-                <div className="mt-1.5 flex gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => load(entry.play)}
-                    title={`Open ${entry.play.name} in the editor`}
-                    className="flex h-6 flex-1 items-center justify-center rounded-md bg-slate-950/70 text-[10px] font-semibold text-slate-200 ring-1 ring-white/10 transition hover:bg-slate-800 hover:text-white active:scale-95"
-                  >
-                    Open
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => removeEntry(entry.id)}
-                    aria-label={`Remove ${entry.play.name} from the playbook`}
-                    title="Remove from the playbook"
-                    className="flex h-6 items-center justify-center rounded-md bg-slate-950/70 px-2 text-[10px] font-semibold text-rose-300 ring-1 ring-white/10 transition hover:bg-rose-500/20 active:scale-95"
-                  >
-                    Remove
-                  </button>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+        groupByUnit(playbook.entries).map((group) => (
+          <section key={group.id} className="mt-3" data-unit={group.id}>
+            <h3 className="flex justify-between text-[11px] font-semibold text-slate-300">
+              {group.label}
+              <span className="tabular-nums text-slate-500">{group.entries.length}</span>
+            </h3>
+            {group.entries.length === 0 ? (
+              <p className="mt-1 text-[11px] text-slate-500">Nothing saved here yet.</p>
+            ) : (
+              <ul className="mt-1 space-y-1.5" aria-label={`Saved plays: ${group.label}`}>
+                {group.entries.map((entry, index) => {
+                  const isCurrent = entry.id === play.id;
+                  return (
+                    <li
+                      key={entry.id}
+                      data-play-id={entry.id}
+                      className={`rounded-lg border p-2 ${
+                        isCurrent ? 'border-emerald-400/50 bg-emerald-400/[0.06]' : 'border-slate-800 bg-slate-900/60'
+                      }`}
+                    >
+                      <div className="flex items-start gap-1.5">
+                        <span className="mt-0.5 w-4 shrink-0 text-[10px] font-bold tabular-nums text-slate-500">
+                          {index + 1}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-xs font-semibold text-slate-100" title={entry.play.name}>
+                            {entry.play.name}
+                          </div>
+                          <div className="text-[10px] text-slate-400">
+                            {entry.play.coverageTag} · {entry.play.category}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="mt-1.5 flex gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => load(entry.play)}
+                          title={`Open ${entry.play.name} in the editor`}
+                          className="flex h-6 flex-1 items-center justify-center rounded-md bg-slate-950/70 text-[10px] font-semibold text-slate-200 ring-1 ring-white/10 transition hover:bg-slate-800 hover:text-white active:scale-95"
+                        >
+                          Open
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => removeEntry(entry.id)}
+                          aria-label={`Remove ${entry.play.name} from the playbook`}
+                          title="Remove from the playbook"
+                          className="flex h-6 items-center justify-center rounded-md bg-slate-950/70 px-2 text-[10px] font-semibold text-rose-300 ring-1 ring-white/10 transition hover:bg-rose-500/20 active:scale-95"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+        ))
       )}
 
       <p className="mt-auto pt-3 text-[10px] leading-snug text-slate-500">

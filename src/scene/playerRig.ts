@@ -1,7 +1,9 @@
 import type * as THREE from 'three';
+import type { ContactPlayerFrame } from '../sim/contact';
+import { clamp } from '../sim/units';
 
 /**
- * Procedural run-cycle math for the articulated player rig.
+ * Procedural run-cycle math for the player skeleton (see playerModel.ts).
  *
  * A player is a hierarchy of joint groups (hip, knee, ankle, shoulder, elbow,
  * torso, head). Nothing here touches React: the render loops in Players.tsx and
@@ -29,6 +31,9 @@ export interface RigJoints {
   legNeg: THREE.Group;
   kneeNeg: THREE.Group;
   ankleNeg: THREE.Group;
+  /** Hips and upper spine. They share the bend with the torso. */
+  pelvis: THREE.Group;
+  chest: THREE.Group;
 }
 
 /** Run-cycle phase in radians (one full cycle = two steps). Advances faster at higher speed. */
@@ -92,6 +97,89 @@ export function applyRigPose(rig: RigJoints, speedYds: number, phase: number): v
   rig.head.rotation.set(-lean * 0.65, -twist * 0.6, 0);
 }
 
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value));
+/** Rotation around X for each joint, plus how far the body drops. */
+interface Stance {
+  drop: number;
+  lean: number;
+  hip: number;
+  knee: number;
+  ankle: number;
+  head: number;
+  /** [arm, elbow] for the +X and -X sides. */
+  armPos: [number, number];
+  armNeg: [number, number];
+}
+
+/** Lineman before the snap: hand on the turf, head up. */
+const THREE_POINT: Stance = {
+  drop: 0.48, lean: 1.62, hip: -1.35, knee: 2, ankle: -0.65, head: -1.25, armPos: [-1.62, -0.05], armNeg: [-1.05, -1.2],
+};
+/** Everyone else before the snap: knees bent, hands on the thighs. */
+const READY: Stance = {
+  drop: 0.09, lean: 0.5, hip: -0.55, knee: 0.85, ankle: -0.3, head: -0.35, armPos: [-0.75, -0.5], armNeg: [-0.75, -0.5],
+};
+/** Locked up with an opponent: low hips, both hands into his chest. */
+const BLOCK: Stance = {
+  drop: 0.1, lean: 0.42, hip: -0.5, knee: 0.8, ankle: -0.3, head: -0.3, armPos: [-0.95, -1.15], armNeg: [-0.95, -1.15],
+};
+
+const LINEMAN = /^(LT|LG|C|RG|RT|DE|DT|NT|LS|LE|RE|R\d)/;
+export const isLineman = (label: string): boolean => LINEMAN.test(label);
+
+/** Blend the current pose toward a stance. Legs keep part of their stride so blockers still churn. */
+function blendStance(rig: RigJoints, stance: Stance, weight: number, legWeight = weight): void {
+  if (weight <= 0) return;
+  const mix = (group: THREE.Group, x: number, w: number) => {
+    group.rotation.x += (x - group.rotation.x) * w;
+  };
+  rig.body.position.y += (-stance.drop - rig.body.position.y) * weight;
+  mix(rig.body, 0, weight);
+  mix(rig.torso, stance.lean, weight);
+  mix(rig.head, stance.head, weight);
+  mix(rig.armPos, stance.armPos[0], weight);
+  mix(rig.elbowPos, stance.armPos[1], weight);
+  mix(rig.armNeg, stance.armNeg[0], weight);
+  mix(rig.elbowNeg, stance.armNeg[1], weight);
+  for (const leg of [rig.legPos, rig.legNeg]) mix(leg, stance.hip, legWeight);
+  for (const knee of [rig.kneePos, rig.kneeNeg]) mix(knee, stance.knee, legWeight);
+  for (const ankle of [rig.anklePos, rig.ankleNeg]) mix(ankle, stance.ankle, legWeight);
+}
+
+/** One frame of animation for one player. Shared by the Studio and Play mode. */
+export function animatePlayer(
+  group: THREE.Group,
+  player: ContactPlayerFrame,
+  phases: Map<string, number>,
+  dt: number,
+  time: number,
+  snapTime: number,
+): void {
+  const rig = group.userData.rig as RigJoints | undefined;
+  if (!rig?.head) return;
+  // Turn over a few frames instead of snapping to a new heading.
+  const turn = player.yaw - group.rotation.y;
+  group.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 12);
+
+  const phase = advanceRunPhase(phases.get(player.id) ?? 0, player.speedYds, player.backpedal ? -dt : dt);
+  phases.set(player.id, phase);
+  applyRigPose(rig, player.speedYds, phase);
+
+  // Come out of the pre-snap stance in the first quarter second. Players in motion are already running.
+  const set = clamp((snapTime + 0.25 - time) / 0.25, 0, 1) * clamp(1 - player.speedYds / 2, 0, 1);
+  if (set > 0 && player.id !== 'qb') blendStance(rig, isLineman(player.label) ? THREE_POINT : READY, set);
+
+  // Ease in and out of a block, so players do not snap into the pose.
+  const target = player.engagedWith ? 1 : 0;
+  const block = (group.userData.block as number | undefined) ?? 0;
+  const next = block + (target - block) * Math.min(1, dt * 12);
+  group.userData.block = next;
+  if (next > 0.01) blendStance(rig, BLOCK, next, next * 0.6);
+
+  // Bend at the hips, waist and chest instead of folding at the waist. The legs stay where they were.
+  const { x, y } = rig.torso.rotation;
+  rig.pelvis.rotation.x = x * 0.4;
+  rig.torso.rotation.set(x * 0.3, y / 2, 0);
+  rig.chest.rotation.set(x * 0.3, y / 2, 0);
+  rig.legPos.rotation.x -= x * 0.4;
+  rig.legNeg.rotation.x -= x * 0.4;
 }

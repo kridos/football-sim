@@ -393,6 +393,7 @@ export function buildStarterPlay(conceptId: StarterConceptId, coverage: StarterC
   return {
     schemaVersion: PLAY_SCHEMA_VERSION,
     id: starterPlayId(conceptId, coverage),
+    unit: 'offense',
     name: `${concept.name} — ${coverage}`,
     category: concept.category,
     snapTime: SNAP_TIME,
@@ -400,6 +401,34 @@ export function buildStarterPlay(conceptId: StarterConceptId, coverage: StarterC
     offense,
     defense: defenseFor(coverage, offense),
     events: concept.events(),
+    coverageTag: coverageTagFor(coverage),
+  };
+}
+
+/** The same matchup saved as a defensive call, so it gets its own place in the playbook. */
+export function buildDefenseCall(coverage: StarterCoverage, conceptId: StarterConceptId): PlayDocument {
+  const play = buildStarterPlay(conceptId, coverage);
+  const concept = STARTER_CONCEPTS.find((c) => c.id === conceptId)!;
+  return { ...play, id: `defense-${play.id}`, name: `${coverage} vs ${concept.name}`, unit: 'defense' };
+}
+
+/** Put a play against another coverage and keep its offense, including any routes the user edited. */
+export function faceCoverage(play: PlayDocument, coverage: StarterCoverage): PlayDocument {
+  const starter = play.unit === 'defense' ? null : identifyStarter(play.id);
+  const concept = starter && STARTER_CONCEPTS.find((c) => c.id === starter.conceptId);
+  // Coverages are written for a snap at SNAP_TIME.
+  const shift = play.snapTime - SNAP_TIME;
+  const defense = defenseFor(coverage, play.offense).map((track) => ({
+    ...track,
+    segments: track.segments.map((s) => ({ ...s, startTime: s.startTime + shift, endTime: s.endTime + shift })),
+  }));
+  return {
+    ...play,
+    ...(starter && concept && {
+      id: starterPlayId(starter.conceptId, coverage),
+      name: `${concept.name} — ${coverage}`,
+    }),
+    defense,
     coverageTag: coverageTagFor(coverage),
   };
 }
@@ -414,7 +443,8 @@ export function identifyStarter(
   if (playId === SAMPLE_PLAY.id) return { conceptId: 'smash', coverage: 'Cover 2' };
   for (const concept of STARTER_CONCEPTS) {
     for (const coverage of STARTER_COVERAGES) {
-      if (starterPlayId(concept.id, coverage) === playId) return { conceptId: concept.id, coverage };
+      const id = starterPlayId(concept.id, coverage);
+      if (playId === id || playId === `defense-${id}`) return { conceptId: concept.id, coverage };
     }
   }
   return null;

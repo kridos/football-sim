@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { savePlayToStorage } from './data/playIO';
 import { HUSKIES_GOLD, HUSKIES_GOLD_BRIGHT, HUSKIES_PURPLE } from './data/teams';
 import { GameMode } from './game/GameMode';
+import { LearnScreen } from './learn/LearnScreen';
 import { PlaybookScreen } from './playbook/PlaybookScreen';
 import { Scene } from './scene/Scene';
 import { playbackClock } from './store/playbackClock';
@@ -15,6 +16,7 @@ import { TimelineDrawer } from './ui/TimelineDrawer';
 const SCREENS: { id: AppScreen; label: string; title: string }[] = [
   { id: 'studio', label: 'Studio', title: '3D studio editor with route handles on the field' },
   { id: 'playbook', label: 'Playbook', title: '2D dot diagram editor, playbook list and printable pages' },
+  { id: 'learn', label: 'Learn', title: 'See what each type of play is and when teams use it' },
   { id: 'game', label: 'Play', title: 'Interactive practice: drop back, aim and throw, or run a route and catch' },
 ];
 
@@ -157,6 +159,8 @@ export default function App() {
                 : 'Drag to orbit · Scroll to zoom · Right-drag to pan'}
             </div>
           </>
+        ) : screen === 'learn' ? (
+          <LearnScreen />
         ) : (
           <PlaybookScreen />
         )}
@@ -164,7 +168,7 @@ export default function App() {
       </main>
 
       {/* On the Playbook screen the timeline is shorter, so the diagram gets more room. */}
-      <TimelineDrawer compact={screen === 'playbook'} />
+      {screen === 'learn' ? null : <TimelineDrawer compact={screen === 'playbook'} />}
     </div>
   );
 }

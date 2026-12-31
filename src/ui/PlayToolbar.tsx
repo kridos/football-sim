@@ -17,6 +17,8 @@ export function PlayToolbar() {
   const libraryOpen = usePlayStore((state) => state.libraryOpen);
   const editMode = usePlayStore((state) => state.editMode);
   const toggleLibrary = usePlayStore((state) => state.toggleLibrary);
+  const showRoutes = usePlayStore((state) => state.showRoutes);
+  const toggleRoutes = usePlayStore((state) => state.toggleRoutes);
   const toggleEditMode = usePlayStore((state) => state.toggleEditMode);
   const flipPlay = usePlayStore((state) => state.flipPlay);
   const duplicatePlay = usePlayStore((state) => state.duplicatePlay);
@@ -75,6 +77,17 @@ export function PlayToolbar() {
       >
         Edit routes
       </button>
+      {screen === 'studio' ? (
+        <button
+          type="button"
+          onClick={toggleRoutes}
+          aria-pressed={showRoutes}
+          title="Show every player's route as a dashed line on the field"
+          className={`${BUTTON_BASE} ${showRoutes ? BUTTON_ACTIVE : BUTTON_IDLE}`}
+        >
+          Show routes
+        </button>
+      ) : null}
       <button
         type="button"
         onClick={flipPlay}

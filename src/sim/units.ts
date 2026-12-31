@@ -15,10 +15,10 @@ export const FIELD = {
   /** z of the back line of the end zone the offense attacks. */
   defenseEndZoneBackZ: 110,
   yardLineEveryYds: 5,
-  /** NFL hash marks: 18 ft 6 in from each sideline = 20.5 yd from the center. */
-  hashFromCenterYds: 20.5,
-  /** Center of the yard numbers, between the hash marks and the sidelines. */
-  numberXFromCenterYds: 23.1,
+  /** College hash marks are 40 ft apart, so 20 ft from the center. */
+  hashFromCenterYds: 20 / 3,
+  /** Center of the yard numbers: their tops are 9 yards from the sideline. */
+  numberXFromCenterYds: 18.6,
   /** Goal post dimensions in yards (10 ft crossbar, 10 ft tall uprights, 18 ft 6 in wide). */
   goalPostCrossbarYds: 10 / 3,
   goalPostHeightYds: 10,

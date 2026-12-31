@@ -4,7 +4,7 @@ import { makeEvent, makeTrack, type SegmentInit } from './trackBuilder';
 /**
  * Additional starter concepts taken from the playbook research reference:
  * quick game (Stick), intermediate (Dagger), runs (Inside Zone, Power, Jet
- * Sweep), play-action (Bootleg), screen (HB Slip Screen) and RPO (Glance).
+ * Sweep, Speed Option), play-action (Bootleg), screen (HB Slip Screen) and RPO (Glance).
  *
  * Every concept uses the same 11-personnel offense as the four pass concepts
  * in starterPlays.ts, so the library can pair each concept with every zone
@@ -22,7 +22,8 @@ export type ExtraConceptId =
   | 'jet-sweep'
   | 'bootleg'
   | 'hb-screen'
-  | 'glance-rpo';
+  | 'glance-rpo'
+  | 'speed-option';
 
 export interface ExtraConcept {
   id: ExtraConceptId;
@@ -591,6 +592,44 @@ function glanceRpoOffense(): PlayerTrack[] {
 // Registry.
 // ---------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------
+// 9. Speed Option — the line reaches right and leaves the end alone. The QB runs
+// at him and pitches to the back, who stays 4-5 yards outside and behind.
+// ---------------------------------------------------------------------------
+
+function speedOptionOffense(): PlayerTrack[] {
+  return [
+    ...insideZoneLine(5.4),
+    makeTrack('qb', 'QB', 'offense', 12, [0, -2.5], [
+      { type: 'dropback', start: 2.0, end: 2.5, at: [[-1.4, -2.7]], easing: 'easeIn', smooth: false },
+      { type: 'dropback', start: 2.5, end: 3.2, at: [[-3.8, -2.2], [-5.8, -1.7]], easing: 'linear' },
+      { type: 'dropback', start: 3.2, end: 4.4, at: [[-6.8, -1.2]], easing: 'easeOut' },
+    ]),
+    makeTrack('rb', 'RB', 'offense', 22, [-2.8, -5.0], [
+      { type: 'break', start: 2.0, end: 3.2, at: [[-6.0, -5.4], [-10.4, -5.0]], easing: 'linear' },
+      { type: 'break', start: 3.2, end: 4.4, at: [[-14.6, -3.0], [-16.4, 3.4]], easing: 'linear' },
+      { type: 'break', start: 4.4, end: 5.8, at: [[-16.8, 12.0]], easing: 'linear' },
+    ]),
+    // TE: backside cut-off block.
+    makeTrack('te', 'TE', 'offense', 85, [5.6, -0.6], [
+      { type: 'block', start: 2.0, end: 2.9, at: [[5.0, 0.5], [4.5, 0.9]], easing: 'linear' },
+      { type: 'block', start: 2.9, end: 4.6, at: [[4.1, 1.1]], easing: 'easeOut' },
+    ]),
+    makeTrack('wr1', 'WR1', 'offense', 88, [20.0, -0.8], [
+      { type: 'block', start: 2.0, end: 3.4, at: [[19.4, 5.0]], easing: 'easeOut' },
+    ]),
+    // The two playside receivers block the corner and the overhang defender.
+    makeTrack('wr2', 'WR2', 'offense', 11, [-20.0, -0.8], [
+      { type: 'block', start: 2.0, end: 3.4, at: [[-20.4, 6.6]], easing: 'easeOut' },
+      { type: 'block', start: 3.4, end: 5.6, at: [[-21.4, 9.0]], easing: 'easeOut' },
+    ]),
+    makeTrack('wr3', 'WR3', 'offense', 17, [-11.5, -0.9], [
+      { type: 'block', start: 2.0, end: 3.2, at: [[-10.8, 4.6]], easing: 'easeOut' },
+      { type: 'block', start: 3.2, end: 5.4, at: [[-11.6, 6.4]], easing: 'easeOut' },
+    ]),
+  ];
+}
+
 export const EXTRA_CONCEPTS: ExtraConcept[] = [
   {
     id: 'stick',
@@ -655,5 +694,13 @@ export const EXTRA_CONCEPTS: ExtraConcept[] = [
     category: 'rpo',
     events: () => eventsFrom(RPO),
     offense: glanceRpoOffense,
+  },
+  {
+    id: 'speed-option',
+    name: 'Speed Option',
+    summary: 'The QB attacks the unblocked end and keeps the ball or pitches it to the back outside.',
+    category: 'run',
+    events: () => eventsFrom(RUN),
+    offense: speedOptionOffense,
   },
 ];

@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import type { PointerEvent as ReactPointerEvent } from 'react';
 import { usePlayStore } from '../store/playStore';
-import type { PlayDocument } from '../types/play';
+import { playUnit, type PlayDocument } from '../types/play';
 import {
   GAME_ROLE_LABELS,
   GameSim,
@@ -13,6 +12,7 @@ import {
   type RowGrade,
 } from './gameSim';
 import { CAMERA_MODES, GameScene, type CameraMode } from './GameScene';
+import { MAX_SENSITIVITY, MIN_SENSITIVITY, useMouseAim } from './useMouseAim';
 
 /**
  * The "Play" screen: an interactive 3D practice.
@@ -21,6 +21,8 @@ import { CAMERA_MODES, GameScene, type CameraMode } from './GameScene';
  *  - Auto: the player runs the route in the play document (the QB drops back,
  *    receivers run their routes). You only aim and press the mouse.
  *  - WASD: you move the player yourself (W A S D). The mouse aims.
+ *  - The first click captures the mouse, so aiming never stops at the screen
+ *    edge. Esc releases it and pauses the play.
  *  - QB: press the mouse to throw at the receiver under the crosshair.
  *  - Receiver: the simulated QB throws to you; press the mouse as the ball arrives.
  */
@@ -49,6 +51,7 @@ export function GameMode() {
   const [control, setControl] = useState<GameControl>('auto');
   const [cameraMode, setCameraMode] = useState<CameraMode>('first');
   const [runId, setRunId] = useState(0);
+  const special = playUnit(play) === 'special';
   // Mutable holder for the held movement keys; the render loop reads it every frame.
   const keysRef = useRef<MoveInput>({ forward: false, back: false, left: false, right: false });
 
@@ -108,25 +111,55 @@ export function GameMode() {
     };
   }, []);
 
-  const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (event.pointerType && event.pointerType !== 'mouse') return;
-    sim.aim(event.movementX, event.movementY);
-  };
+  const restart = () => setRunId((n) => n + 1);
+  const surfaceRef = useRef<HTMLDivElement>(null);
+  const simRef = useRef(sim);
+  simRef.current = sim;
+  const mouse = useMouseAim(surfaceRef, {
+    onAim: (dx, dy) => simRef.current.aim(dx, dy),
+    onPress: () => {
+      if (simRef.current.getSnapshot().phase === 'result') restart();
+      else simRef.current.press();
+    },
+  });
+  // Changing the player, the control or the run starts a new sim; R does the same.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.code === 'KeyR' && !event.repeat && !event.metaKey && !event.ctrlKey) restart();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
-  const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0 || (event.pointerType && event.pointerType !== 'mouse')) return;
-    sim.press();
-  };
+  if (special) {
+    return (
+      <div className="grid h-full place-items-center bg-slate-950 p-6 text-center" data-screen="game">
+        <div className="max-w-sm">
+          <h2 className="text-lg font-bold text-slate-100">{play.name} is a kicking play</h2>
+          <p className="mt-2 text-sm text-slate-300">
+            Play mode puts you at quarterback or receiver, so it needs an offense or defense play. You can watch this one
+            in the Studio.
+          </p>
+          <button
+            type="button"
+            onClick={() => setScreen('studio')}
+            className="mt-4 h-9 rounded-lg bg-emerald-400 px-4 text-sm font-bold text-slate-950 transition hover:bg-emerald-300"
+          >
+            Back to Studio
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-slate-950" data-screen="game">
       <div
+        ref={surfaceRef}
         className="absolute inset-0 cursor-crosshair"
-        onPointerMove={onPointerMove}
-        onPointerDown={onPointerDown}
         onContextMenu={(event) => event.preventDefault()}
       >
-        <GameScene sim={sim} cameraMode={cameraMode} keysRef={keysRef} />
+        <GameScene sim={sim} cameraMode={cameraMode} keysRef={keysRef} paused={!mouse.active} />
       </div>
 
       <GameHud
@@ -139,7 +172,11 @@ export function GameMode() {
         onRole={setRoleChoice}
         onControl={setControl}
         onCamera={setCameraMode}
-        onRestart={() => setRunId((n) => n + 1)}
+        mouse={mouse}
+        onRestart={() => {
+          restart();
+          mouse.capture();
+        }}
         onExit={() => setScreen('studio')}
       />
     </div>
@@ -153,6 +190,7 @@ interface GameHudProps {
   roles: GameRoleId[];
   control: GameControl;
   cameraMode: CameraMode;
+  mouse: ReturnType<typeof useMouseAim>;
   onRole: (role: GameRoleId) => void;
   onControl: (control: GameControl) => void;
   onCamera: (mode: CameraMode) => void;
@@ -160,12 +198,12 @@ interface GameHudProps {
   onExit: () => void;
 }
 
-function GameHud({ sim, play, role, roles, control, cameraMode, onRole, onControl, onCamera, onRestart, onExit }: GameHudProps) {
+function GameHud({ sim, play, role, roles, control, cameraMode, mouse, onRole, onControl, onCamera, onRestart, onExit }: GameHudProps) {
   useSimVersion(sim);
   const snap = sim.getSnapshot();
   const { phase, result, ball } = snap;
   const isReceiver = role !== 'qb';
-  const showCrosshair = cameraMode === 'first' && phase !== 'result';
+  const showCrosshair = cameraMode === 'first' && phase === 'live';
 
   let status = '';
   if (phase === 'pre-snap') {
@@ -259,11 +297,40 @@ function GameHud({ sim, play, role, roles, control, cameraMode, onRole, onContro
             </select>
           </label>
 
-          <button type="button" onClick={onRestart} className={`${CHIP} ${CHIP_IDLE}`} title="Run the play again">
+          <label className="flex h-7 items-center gap-2 rounded-lg bg-slate-900/80 px-2.5 text-[11px] text-slate-300 ring-1 ring-white/10">
+            Mouse speed
+            <input
+              type="range"
+              min={MIN_SENSITIVITY}
+              max={MAX_SENSITIVITY}
+              step={0.05}
+              value={mouse.sensitivity}
+              onChange={(event) => mouse.setSensitivity(Number(event.target.value))}
+              title="Also [ and ] while you play"
+              className="w-24 accent-emerald-400"
+            />
+            <span className="w-9 text-right font-semibold tabular-nums text-slate-100">{mouse.sensitivity.toFixed(2)}×</span>
+          </label>
+
+          <button type="button" onClick={onRestart} className={`${CHIP} ${CHIP_IDLE}`} title="Run the play again (R)">
             Run it again
           </button>
         </div>
       </div>
+
+      {/* Paused until the mouse is captured */}
+      {!mouse.active && phase !== 'result' ? (
+        <div className="absolute inset-0 grid place-items-center bg-slate-950/45">
+          <div className="rounded-xl bg-slate-950/90 px-6 py-4 text-center shadow-2xl ring-1 ring-white/10">
+            <div className="text-base font-bold text-slate-100">Click to {phase === 'pre-snap' ? 'start' : 'resume'}</div>
+            <p className="mt-1 text-xs leading-relaxed text-slate-300">
+              Your mouse controls where you look. Click again to {isReceiver ? 'catch' : 'throw'}.
+              <br />
+              Esc pauses · R restarts · [ and ] change mouse speed
+            </p>
+          </div>
+        </div>
+      ) : null}
 
       {/* Crosshair */}
       {showCrosshair ? (
@@ -329,7 +396,9 @@ function GameHud({ sim, play, role, roles, control, cameraMode, onRole, onContro
               {result.title}
             </h2>
           </div>
-          <p className="mt-1.5 text-[11px] leading-snug text-slate-400">{result.detail}</p>
+          <p className="mt-1.5 text-[11px] leading-snug text-slate-400">
+            {result.detail} {mouse.active ? 'Click to run it again, or press Esc for the menu.' : ''}
+          </p>
 
           <dl className="mt-3 space-y-2 border-t border-slate-800 pt-3">
             {rows.map((row) => (
