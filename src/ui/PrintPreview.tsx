@@ -1,8 +1,10 @@
 import { createPortal } from 'react-dom';
-import type { PlaybookDocument } from '../data/playbookIO';
+import { unitLabel } from '../data/learn';
+import { groupByUnit, type PlaybookDocument } from '../data/playbookIO';
 import { TEAM_LABEL } from '../data/teams';
 import { assignmentLines } from '../playbook/diagram';
 import { PlayDiagramSvg } from '../playbook/PlayDiagramSvg';
+import { playUnit } from '../types/play';
 
 /**
  * Printable playbook preview.
@@ -19,7 +21,9 @@ const PAGE =
 
 export function PrintPreview({ playbook, onClose }: { playbook: PlaybookDocument; onClose: () => void }) {
   const date = new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
-  const pages = playbook.entries.length + 1;
+  // Printed in sections: offense, defense, special teams.
+  const entries = groupByUnit(playbook.entries).flatMap((group) => group.entries);
+  const pages = entries.length + 1;
 
   return createPortal(
     <div
@@ -56,7 +60,7 @@ export function PrintPreview({ playbook, onClose }: { playbook: PlaybookDocument
         {/* Cover page with the contents list */}
         <article className={PAGE} aria-label="Playbook cover page">
           <div className="text-[11px] font-bold uppercase tracking-[0.3em] text-[#4B2E83]">
-            {TEAM_LABEL} · Offense
+            {TEAM_LABEL}
           </div>
           <h1 className="mt-2 text-4xl font-black leading-tight text-slate-900">{playbook.name}</h1>
           <div className="mt-1 text-sm text-slate-500">{date}</div>
@@ -69,12 +73,12 @@ export function PrintPreview({ playbook, onClose }: { playbook: PlaybookDocument
               </p>
             ) : (
               <ol className="mt-2 space-y-1.5">
-                {playbook.entries.map((entry, index) => (
+                {entries.map((entry, index) => (
                   <li key={entry.id} className="flex items-baseline gap-2 text-sm">
                     <span className="w-6 font-bold text-[#4B2E83]">{index + 1}.</span>
                     <span className="font-semibold text-slate-900">{entry.play.name}</span>
                     <span className="ml-auto text-xs text-slate-500">
-                      {entry.play.coverageTag} · {entry.play.category}
+                      {unitLabel(playUnit(entry.play))} · {entry.play.coverageTag}
                     </span>
                   </li>
                 ))}
@@ -89,14 +93,14 @@ export function PrintPreview({ playbook, onClose }: { playbook: PlaybookDocument
         </article>
 
         {/* One page per play: diagram + assignments */}
-        {playbook.entries.map((entry, index) => {
+        {entries.map((entry, index) => {
           const play = entry.play;
           return (
             <article key={entry.id} className={PAGE} aria-label={`Play ${index + 1}: ${play.name}`}>
               <header className="flex items-end justify-between gap-3 border-b-2 border-[#4B2E83] pb-2">
                 <div className="min-w-0">
                   <div className="text-[10px] font-bold uppercase tracking-[0.25em] text-[#4B2E83]">
-                    Play {index + 1}
+                    {unitLabel(playUnit(play))} · Play {index + 1}
                   </div>
                   <h2 className="truncate text-2xl font-black leading-tight text-slate-900">{play.name}</h2>
                 </div>

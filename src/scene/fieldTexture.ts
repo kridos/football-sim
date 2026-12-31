@@ -59,12 +59,12 @@ export function createFieldTexture(): THREE.CanvasTexture {
   const backDefense = FIELD.defenseEndZoneBackZ; // 110
 
   // Dark apron all around the field.
-  fillRect(x0, z0, x1, z1, '#0d3524');
+  fillRect(x0, z0, x1, z1, '#1c3d1d');
 
   // Mowing stripes every 5 yards on the playing field.
   for (let z = 0; z < FIELD.playingLengthYds; z += 5) {
     const even = Math.round(z / 5) % 2 === 0;
-    fillRect(-half, z, half, z + 5, even ? '#1c6b3b' : '#207544');
+    fillRect(-half, z, half, z + 5, even ? '#2c5a26' : '#366a2d');
   }
 
   // End zones in Washington Huskies colors: gold for the defense (offense defends this one), purple for the offense.
@@ -88,6 +88,12 @@ export function createFieldTexture(): THREE.CanvasTexture {
   }
   ctx.restore();
 
+  // Six-foot white border around the field, like a real stadium.
+  const border = 2;
+  for (const s of [-1, 1]) fillRect(Math.min(s * half, s * (half + border)), backOffense - border, Math.max(s * half, s * (half + border)), backDefense + border, '#dfe5e2');
+  fillRect(-half, backOffense - border, half, backOffense, '#dfe5e2');
+  fillRect(-half, backDefense, half, backDefense + border, '#dfe5e2');
+
   // Sidelines run the full length of the field including both end zones.
   line(-half, backOffense, -half, backDefense, 0.3);
   line(half, backOffense, half, backDefense, 0.3);
@@ -102,19 +108,19 @@ export function createFieldTexture(): THREE.CanvasTexture {
     line(-half, z, half, z, z === 50 ? 0.2 : 0.14);
   }
 
-  // NFL hash marks: 1 yard apart, 2 ft long, 18 ft 6 in from each sideline.
-  for (const hx of [-FIELD.hashFromCenterYds, FIELD.hashFromCenterYds]) {
+  // College hash marks every yard, 40 ft apart, with matching marks along both sidelines.
+  for (const hx of [-FIELD.hashFromCenterYds, FIELD.hashFromCenterYds, -half + 0.6, half - 0.6]) {
     for (let z = 1; z < 100; z += 1) {
-      line(hx, z - 1 / 3, hx, z + 1 / 3, 0.11);
+      line(hx - 1 / 3, z, hx + 1 / 3, z, 0.11);
     }
   }
 
   // Text on the field reads upright from the default camera behind the offense (looking toward +Z),
   // so every label is rotated 180 degrees on the canvas.
-  const text = (value: string, cx: number, cz: number, fontPx: number, fill: string, maxWidthPx?: number): void => {
+  const text = (value: string, cx: number, cz: number, fontPx: number, fill: string, maxWidthPx?: number, turn = Math.PI): void => {
     ctx.save();
     ctx.translate(px(cx), pz(cz));
-    ctx.rotate(Math.PI);
+    ctx.rotate(turn);
     ctx.font = `italic 900 ${fontPx}px ${FONT_STACK}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -132,11 +138,11 @@ export function createFieldTexture(): THREE.CanvasTexture {
     ctx.restore();
   };
 
-  // Yard numbers: 10 20 30 40 50 40 30 20 10, mirrored on both sides of the field.
+  // Yard numbers 10..50..10. They face the nearest sideline, as on a real field.
   for (const z of [10, 20, 30, 40, 50, 60, 70, 80, 90]) {
     const label = String(z <= 50 ? z : 100 - z);
     for (const sign of [-1, 1]) {
-      text(label, sign * FIELD.numberXFromCenterYds, z, Math.round(2.5 * S), 'rgba(241, 245, 249, 0.9)');
+      text(label, sign * FIELD.numberXFromCenterYds, z, Math.round(2.2 * S), 'rgba(236, 241, 238, 0.92)', undefined, sign > 0 ? -Math.PI / 2 : Math.PI / 2);
     }
   }
 
@@ -144,12 +150,27 @@ export function createFieldTexture(): THREE.CanvasTexture {
   text(END_ZONE_LABELS.defense.text, 0, END_ZONE_LABELS.defense.z, Math.round(6.2 * S), END_ZONE_LABELS.defense.fill, 42 * S);
   text(END_ZONE_LABELS.offense.text, 0, END_ZONE_LABELS.offense.z, Math.round(6.2 * S), END_ZONE_LABELS.offense.fill, 42 * S);
 
+  // Worn, uneven color at a scale of a few yards, heaviest between the hash marks.
+  ctx.save();
+  for (let i = 0; i < 900; i += 1) {
+    const gx = px(((Math.random() + Math.random() + Math.random()) / 1.5 - 1) * half);
+    const gz = pz(backOffense + Math.random() * (backDefense - backOffense));
+    const r = (0.6 + Math.random() * 2.6) * S;
+    const g = ctx.createRadialGradient(gx, gz, 0, gx, gz, r);
+    const tone = Math.random() < 0.55 ? '30, 26, 8' : '150, 165, 80';
+    g.addColorStop(0, `rgba(${tone}, ${0.05 + Math.random() * 0.07})`);
+    g.addColorStop(1, `rgba(${tone}, 0)`);
+    ctx.fillStyle = g;
+    ctx.fillRect(gx - r, gz - r, 2 * r, 2 * r);
+  }
+  ctx.restore();
+
   // Fine speckle over everything, so the turf and paint read as grass instead of flat color.
   ctx.save();
   for (let i = 0; i < 70000; i += 1) {
     const gx = Math.random() * width;
     const gy = Math.random() * height;
-    ctx.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.07)';
+    ctx.fillStyle = Math.random() < 0.5 ? 'rgba(200,220,120,0.06)' : 'rgba(0,10,0,0.13)';
     ctx.fillRect(gx, gy, 2 + Math.random() * 2, 2 + Math.random() * 2);
   }
   ctx.restore();

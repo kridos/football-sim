@@ -27,11 +27,15 @@ export type EventType =
   | 'DROP_PLANT'
   | 'THROW_WINDOW_START'
   | 'THROW_WINDOW_END'
-  | 'PASS_RELEASE';
+  | 'PASS_RELEASE'
+  | 'KICK';
 
 export type CoverageTag = 'Cover 0' | 'Cover 1' | 'Cover 2' | 'Cover 3' | 'Cover 4' | 'Man' | 'Blitz' | 'Custom';
 
 export type PlayCategory = 'pass' | 'run' | 'play-action' | 'screen' | 'rpo' | 'other';
+
+/** Which section of the playbook a play belongs to. */
+export type PlayUnit = 'offense' | 'defense' | 'special';
 
 export interface MoveSegment {
   id: string;
@@ -73,6 +77,10 @@ export interface PlayDocument {
   id: string;
   name: string;
   category: PlayCategory;
+  /** Playbook section. Plays saved before this field existed have none: read it with playUnit(). */
+  unit?: PlayUnit;
+  /** Yard line of the ball, 1..99 from the offense's own goal line. Read it with ballOnYard(). */
+  ballOn?: number;
   /** Seconds on the play timeline when the ball is snapped. Earlier time is pre-snap motion. */
   snapTime: number;
   /** Total length of the play timeline in seconds. */
@@ -82,3 +90,13 @@ export interface PlayDocument {
   events: TimelineEvent[];
   coverageTag: CoverageTag;
 }
+
+export const PLAY_UNITS: { id: PlayUnit; label: string }[] = [
+  { id: 'offense', label: 'Offense' },
+  { id: 'defense', label: 'Defense' },
+  { id: 'special', label: 'Special Teams' },
+];
+
+export const playUnit = (play: Pick<PlayDocument, 'unit'>): PlayUnit => play.unit ?? 'offense';
+
+export const ballOnYard = (play: Pick<PlayDocument, 'ballOn'>): number => play.ballOn ?? 25;

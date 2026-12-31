@@ -1,11 +1,13 @@
 import {
   PLAY_SCHEMA_VERSION,
+  PLAY_UNITS,
   type CoverageTag,
   type EasingName,
   type EventType,
   type MoveSegment,
   type PlayCategory,
   type PlayDocument,
+  type PlayUnit,
   type PlayerTrack,
   type SegmentType,
   type TeamSide,
@@ -27,7 +29,8 @@ export type PlayParseResult = { ok: true; play: PlayDocument } | { ok: false; er
 
 const SEGMENT_TYPES: readonly SegmentType[] = ['motion', 'dropback', 'stem', 'break', 'block', 'zone', 'blitz'];
 const EASINGS: readonly EasingName[] = ['linear', 'easeIn', 'easeOut', 'easeInOut'];
-const EVENT_TYPES: readonly EventType[] = ['SNAP', 'DROP_PLANT', 'THROW_WINDOW_START', 'THROW_WINDOW_END', 'PASS_RELEASE'];
+const EVENT_TYPES: readonly EventType[] = ['SNAP', 'DROP_PLANT', 'THROW_WINDOW_START', 'THROW_WINDOW_END', 'PASS_RELEASE', 'KICK'];
+const UNITS: readonly PlayUnit[] = PLAY_UNITS.map((u) => u.id);
 const CATEGORIES: readonly PlayCategory[] = ['pass', 'run', 'play-action', 'screen', 'rpo', 'other'];
 const COVERAGE_TAGS: readonly CoverageTag[] = ['Cover 0', 'Cover 1', 'Cover 2', 'Cover 3', 'Cover 4', 'Man', 'Blitz', 'Custom'];
 const TEAM_SIDES: readonly TeamSide[] = ['offense', 'defense'];
@@ -119,6 +122,10 @@ export function validatePlay(value: unknown): PlayParseResult {
     if (!isNonEmptyString(value.id)) fail('id must be a non-empty string.');
     if (!isNonEmptyString(value.name)) fail('name must be a non-empty string.');
     if (!isOneOf(value.category, CATEGORIES)) fail(`category must be one of: ${CATEGORIES.join(', ')}.`);
+    if (value.unit !== undefined && !isOneOf(value.unit, UNITS)) fail(`unit must be one of: ${UNITS.join(', ')}.`);
+    if (value.ballOn !== undefined && (!isFiniteNumber(value.ballOn) || value.ballOn < 1 || value.ballOn > 99)) {
+      fail('ballOn must be a number from 1 to 99.');
+    }
     if (!isOneOf(value.coverageTag, COVERAGE_TAGS)) fail(`coverageTag must be one of: ${COVERAGE_TAGS.join(', ')}.`);
     if (!isFiniteNumber(value.snapTime) || value.snapTime < 0) fail('snapTime must be a number >= 0.');
     if (!isFiniteNumber(value.duration) || value.duration <= 0) fail('duration must be a number > 0.');
@@ -145,6 +152,8 @@ export function validatePlay(value: unknown): PlayParseResult {
         id: value.id,
         name: value.name,
         category: value.category,
+        ...(value.unit !== undefined && { unit: value.unit }),
+        ...(value.ballOn !== undefined && { ballOn: value.ballOn }),
         snapTime: value.snapTime,
         duration: value.duration,
         offense,

@@ -1,6 +1,6 @@
 import { getCompiledPlay } from '../sim/evaluate';
 import { FIELD } from '../sim/units';
-import type { PlayDocument, SegmentType, TeamSide, Vec2 } from '../types/play';
+import { playUnit, type PlayDocument, type SegmentType, type TeamSide, type Vec2 } from '../types/play';
 
 /**
  * Pure layout helpers for the 2D playbook diagram.
@@ -26,8 +26,10 @@ export interface DiagramView {
 /** View window for a play: full width, from 12 yards behind the LOS to a 5-yard line past the deepest route. */
 export function computeDiagramView(play: PlayDocument): DiagramView {
   let deepest = DIAGRAM_MIN_MAX_Z - 5;
+  let minZ: number = DIAGRAM_MIN_Z;
   for (const track of [...play.offense, ...play.defense]) {
     deepest = Math.max(deepest, track.startPos[1] + 3);
+    minZ = Math.min(minZ, Math.floor(track.startPos[1] - 2));
     for (const segment of track.segments) {
       for (const waypoint of segment.waypoints) deepest = Math.max(deepest, waypoint[1] + 3);
     }
@@ -36,7 +38,6 @@ export function computeDiagramView(play: PlayDocument): DiagramView {
   const maxZ = Math.max(DIAGRAM_MIN_MAX_Z, snapped);
   const minX = -DIAGRAM_HALF_WIDTH;
   const maxX = DIAGRAM_HALF_WIDTH;
-  const minZ = DIAGRAM_MIN_Z;
   return { minX, maxX, minZ, maxZ, width: maxX - minX, height: maxZ - minZ };
 }
 
@@ -117,11 +118,11 @@ export function pointsAttr(points: [number, number][]): string {
 }
 
 /**
- * One line per offensive player for the printed playbook, e.g.
+ * One line per player on the side the play belongs to, for the printed playbook, e.g.
  * "WR1: stem 2.0–2.9s → 6.8 yd · break 2.9–3.5s → 6.0 yd".
  */
 export function assignmentLines(play: PlayDocument): string[] {
-  return play.offense.map((track) => {
+  return (playUnit(play) === 'defense' ? play.defense : play.offense).map((track) => {
     const steps = track.segments.map((segment) => {
       const last = segment.waypoints[segment.waypoints.length - 1];
       const end = last ? ` → ${last[1].toFixed(1)} yd` : '';

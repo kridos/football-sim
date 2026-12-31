@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { evaluatePlayAtTime } from '../sim/evaluate';
+import { updateWaypointInPlay } from '../sim/routeOps';
 import { FIELD } from '../sim/units';
 import { SAMPLE_PLAY } from './samplePlay';
 import {
   STARTER_CONCEPTS,
   STARTER_COVERAGES,
+  buildDefenseCall,
   buildStarterPlay,
   coverageTagFor,
+  faceCoverage,
   identifyStarter,
   starterPlayId,
   type StarterCoverage,
@@ -18,7 +21,7 @@ const allCombos = STARTER_CONCEPTS.flatMap((concept) =>
 );
 
 describe('starter play library', () => {
-  it('has 12 concepts and six coverages = 72 plays', () => {
+  it('has 13 concepts and six coverages = 78 plays', () => {
     expect(STARTER_CONCEPTS.map((c) => c.id)).toEqual([
       'smash',
       'flood',
@@ -32,6 +35,7 @@ describe('starter play library', () => {
       'bootleg',
       'hb-screen',
       'glance-rpo',
+      'speed-option',
     ]);
     expect(STARTER_COVERAGES).toEqual([
       'Cover 2',
@@ -41,7 +45,7 @@ describe('starter play library', () => {
       'Cover 0',
       'Double A Blitz',
     ]);
-    expect(allCombos).toHaveLength(72);
+    expect(allCombos).toHaveLength(78);
   });
 
   it('covers every play category, and the play category comes from the concept', () => {
@@ -62,11 +66,13 @@ describe('starter play library', () => {
     expect([...categories].sort()).toEqual(['pass', 'play-action', 'rpo', 'run', 'screen']);
   });
 
-  it('every starter play is valid, 11 on 11, with unique ids and in-field routes', () => {
-    const ids = new Set<string>();
-    for (const { concept, coverage } of allCombos) {
+  it('gives every starter play its own id', () => {
+    expect(new Set(allCombos.map(({ concept, coverage }) => starterPlayId(concept.id, coverage))).size).toBe(78);
+  });
+
+  it.each(STARTER_CONCEPTS)('$name is valid against every coverage, 11 on 11, with in-field routes', (concept) => {
+    for (const coverage of STARTER_COVERAGES) {
       const play = buildStarterPlay(concept.id, coverage);
-      ids.add(play.id);
       expect(play.name).toBe(`${concept.name} — ${coverage}`);
       expect(play.coverageTag).toBe(coverageTagFor(coverage));
       expect(play.snapTime).toBe(2);
@@ -134,7 +140,6 @@ describe('starter play library', () => {
       const parsed = parsePlayJson(serializePlay(play));
       expect(parsed.ok).toBe(true);
     }
-    expect(ids.size).toBe(72);
   });
 
   it('each concept has a different offense and each coverage a different defense', () => {
@@ -243,6 +248,25 @@ describe('starter play library', () => {
     expect(a).toEqual(b);
     expect(a.offense[0]).not.toBe(b.offense[0]);
     expect(a.defense[0]).not.toBe(b.defense[0]);
+  });
+
+  it('faceCoverage keeps edited routes and swaps the defense', () => {
+    const base = buildStarterPlay('flood', 'Cover 2');
+    const edited = updateWaypointInPlay(base, 'wr1', 'wr1-s1', 0, [15, 9]);
+    const next = faceCoverage(edited, 'Cover 3');
+    expect(next.offense).toEqual(edited.offense);
+    expect(next.defense).toEqual(buildStarterPlay('flood', 'Cover 3').defense);
+    expect(next.id).toBe(starterPlayId('flood', 'Cover 3'));
+    // A user's own play keeps its identity.
+    const own = faceCoverage({ ...edited, id: 'play-1', name: 'Mine' }, 'Cover 0');
+    expect([own.id, own.name, own.coverageTag]).toEqual(['play-1', 'Mine', 'Cover 0']);
+  });
+
+  it('defense calls are saved separately from the same offensive matchup', () => {
+    const call = buildDefenseCall('Cover 3', 'flood');
+    expect(call.unit).toBe('defense');
+    expect(call.id).not.toBe(starterPlayId('flood', 'Cover 3'));
+    expect(identifyStarter(call.id)).toEqual({ conceptId: 'flood', coverage: 'Cover 3' });
   });
 
   it('identifies starter plays from their id', () => {

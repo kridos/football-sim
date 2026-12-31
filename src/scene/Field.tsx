@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react';
 import { useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { FIELD } from '../sim/units';
+import { Grass } from './Grass';
 import { FIELD_PLANE, createFieldTexture } from './fieldTexture';
 
 /** Tiled grayscale noise used as a bump and roughness map, so the turf catches light like grass. */
@@ -72,8 +73,22 @@ function GoalPost({ z, color }: { z: number; color: string }) {
   );
 }
 
-/** Regulation field: one textured plane for all markings, turf detail maps, and 3D goal posts. */
-export function Field() {
+/** Broadcast-style line painted across the field: blue at the line of scrimmage, yellow to gain. */
+function FieldLine({ z, color }: { z: number; color: string }) {
+  return (
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.025, z]}>
+      <planeGeometry args={[FIELD.widthYds, 0.2]} />
+      <meshBasicMaterial color={color} transparent opacity={0.8} depthWrite={false} />
+    </mesh>
+  );
+}
+
+/**
+ * Regulation field: one textured plane for all markings, turf detail maps, grass
+ * blades near the camera, and 3D goal posts. The line of scrimmage is always
+ * z = 0, so the field slides under the players to put the ball on `ballOn`.
+ */
+export function Field({ ballOn, lines = false }: { ballOn: number; lines?: boolean }) {
   const gl = useThree((state) => state.gl);
   const texture = useMemo(() => createFieldTexture(), []);
   const detail = useMemo(() => createGrassDetailTexture(), []);
@@ -94,11 +109,15 @@ export function Field() {
   );
 
   return (
-    <group>
+    <>
+    {lines ? <FieldLine z={0} color="#2f6bff" /> : null}
+    {lines && ballOn < 90 ? <FieldLine z={10} color="#ffd400" /> : null}
+    <group position={[0, 0, -ballOn]}>
+      <Grass map={texture} offsetZ={-ballOn} />
       {/* Stadium surround, so the field never floats on the background color. */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.06, FIELD_PLANE.centerZ]}>
         <planeGeometry args={[260, 320]} />
-        <meshStandardMaterial color="#0b1f17" roughness={1} metalness={0} />
+        <meshStandardMaterial color="#15161a" roughness={1} metalness={0} />
       </mesh>
 
       {/* Field markings plane. rotation -PI/2 maps plane local +Y to world -Z,
@@ -108,9 +127,10 @@ export function Field() {
         <meshStandardMaterial
           map={texture}
           bumpMap={detail}
-          bumpScale={0.6}
+          bumpScale={1.4}
           roughnessMap={detail}
-          roughness={0.92}
+          roughness={1}
+          envMapIntensity={0.25}
           metalness={0}
         />
       </mesh>
@@ -118,6 +138,7 @@ export function Field() {
       <GoalPost z={FIELD.offenseEndZoneBackZ} color="#facc15" />
       <GoalPost z={FIELD.defenseEndZoneBackZ} color="#facc15" />
     </group>
+    </>
   );
 }
 

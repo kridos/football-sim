@@ -147,15 +147,16 @@ describe('GameSim setup and roles', () => {
     expect(snap.result).toBeNull();
   });
 
-  it('clamps aim yaw and pitch', () => {
+  it('turns all the way around, clamps pitch, and uses one scale for both axes', () => {
     const sim = makeSim(testPlay());
     // Moving the mouse right turns the view right (yaw goes negative).
     sim.aim(100, 0); // 100 px of mouse travel
     expect(sim.getSnapshot().aimYaw).toBeCloseTo(-100 * GAME.aimYawPerPx, 9);
-    sim.aim(1e6, 0);
-    expect(sim.getSnapshot().aimYaw).toBeCloseTo(-GAME.aimYawLimit, 9);
-    sim.aim(-1e6, 0);
-    expect(sim.getSnapshot().aimYaw).toBeCloseTo(GAME.aimYawLimit, 9);
+    sim.aim(Math.PI / GAME.aimYawPerPx - 100, 0); // half a turn in total: straight behind
+    expect(Math.abs(sim.getSnapshot().aimYaw)).toBeCloseTo(Math.PI, 6);
+    sim.aim(Math.PI / GAME.aimYawPerPx, 0); // and back to the front
+    expect(sim.getSnapshot().aimYaw).toBeCloseTo(0, 6);
+    expect(GAME.aimPitchPerPx).toBe(GAME.aimYawPerPx);
     sim.aim(0, 1e6);
     expect(sim.getSnapshot().aimPitch).toBeCloseTo(GAME.aimPitchMin, 9);
     sim.aim(0, -1e6);
@@ -182,7 +183,8 @@ describe('automatic routes (no manual control)', () => {
     advance(sim, 0.6);
     // Linear easing: 0.6 / 1.2 of 4 yards is 2 yards back (within one 1/600 s test step).
     expect(player(sim, 'qb').z).toBeCloseTo(-5, 1);
-    expect(player(sim, 'qb').yaw).toBeCloseTo(Math.PI, 6); // back to the defense while dropping
+    expect(player(sim, 'qb').yaw).toBeCloseTo(0, 6); // backpedals, eyes downfield
+    expect(player(sim, 'qb').backpedal).toBe(true);
 
     advanceUntil(sim, () => sim.getSnapshot().time >= 3.21); // just past the 3.2 plant
     expect(player(sim, 'qb').z).toBeCloseTo(-7, 1);
@@ -353,7 +355,9 @@ describe('throwing and catching (QB role)', () => {
   it('a throw with no receiver under the reticle hits the turf', () => {
     const sim = makeSim(testPlay());
     advanceUntil(sim, () => sim.getSnapshot().time >= 3.2 - 1e-9);
-    sim.aim(1.4 / GAME.aimYawPerPx, 0); // empty space on the right (-X side)
+    // Empty space on the right (-X side), at a spot 12 yards away on the turf.
+    const pitch = -Math.atan(GAME.eyeHeightM / (12 * 0.9144));
+    sim.aim(1.4 / GAME.aimYawPerPx, (sim.getSnapshot().aimPitch - pitch) / GAME.aimPitchPerPx);
     sim.step(1 / 480, NO_MOVE);
     expect(sim.getSnapshot().targetId).toBeNull();
     sim.press();
@@ -365,6 +369,10 @@ describe('throwing and catching (QB role)', () => {
     expect(result.title).toContain('turf');
     expect(result.targetLabel).toBeNull();
     expect(result.leadMissYds).toBeNull();
+    // It lands where the reticle pointed.
+    const { ball, players } = sim.getSnapshot();
+    const qb = players.find((p) => p.id === 'qb')!;
+    expect(Math.hypot(ball.x - qb.x, ball.z - qb.z)).toBeCloseTo(12, 0);
   });
 
   it('a throw toward the sideline goes out of bounds', () => {

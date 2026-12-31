@@ -2,16 +2,15 @@ import { useEffect, useMemo, useRef } from 'react';
 import type { RefObject } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { HUSKIES_GOLD, HUSKIES_GOLD_BRIGHT, HUSKIES_PURPLE } from '../data/teams';
-import { Field } from '../scene/Field';
+import { HUSKIES_GOLD_BRIGHT, HUSKIES_PURPLE } from '../data/teams';
 import { FootballMesh } from '../scene/Football';
 import { PlayerFigure } from '../scene/PlayerFigure';
-import { advanceRunPhase, applyRigPose, type RigJoints } from '../scene/playerRig';
-import { GraphicsSetup, SCENE_FOG, SceneLights } from '../scene/Scene';
-import { Stadium } from '../scene/Stadium';
-import { getBodyMaterial } from '../scene/textures';
+import { animatePlayer } from '../scene/playerRig';
+import { World } from '../scene/Scene';
+import { getBodyMaterial, getFabricMaterial } from '../scene/textures';
 import { applyEasing } from '../sim/easing';
 import { METERS_TO_YARDS } from '../sim/units';
+import { ballOnYard } from '../types/play';
 import { GAME, type GamePhase, type GameRoleId, type GameSim, type MoveInput } from './gameSim';
 
 export type CameraMode = 'first' | 'behind' | 'all22' | 'sideline';
@@ -39,11 +38,14 @@ export interface GameSceneProps {
   sim: GameSim;
   cameraMode: CameraMode;
   keysRef: RefObject<MoveInput>;
+  /** Freeze the play while the mouse is not captured. */
+  paused: boolean;
 }
 
 /** Advances the simulation once per rendered frame, before anything reads it. */
-function GameDriver({ sim, keysRef }: { sim: GameSim; keysRef: RefObject<MoveInput> }) {
+function GameDriver({ sim, keysRef, paused }: Omit<GameSceneProps, 'cameraMode'>) {
   useFrame((_, delta) => {
+    if (paused) return;
     sim.step(Math.min(delta, 0.1), keysRef.current);
   });
   return null;
@@ -146,15 +148,10 @@ function GamePlayers({ sim, cameraMode }: { sim: GameSim; cameraMode: CameraMode
       const g = groups.current.get(p.id);
       if (!g) continue;
       g.position.set(p.x, 0, p.z);
-      g.rotation.y = p.yaw;
-      // In first-person the camera is inside the controlled player's helmet.
-      g.visible = !(firstPerson && p.id === snap.controlledId);
+      // After the snap the first-person camera is inside the controlled player's helmet.
+      g.visible = !(firstPerson && snap.phase !== 'pre-snap' && p.id === snap.controlledId);
 
-      const rig = g.userData.rig as RigJoints | undefined;
-      if (!rig) continue;
-      const phase = advanceRunPhase(phases.current.get(p.id) ?? 0, p.speedYds, dt);
-      phases.current.set(p.id, phase);
-      applyRigPose(rig, p.speedYds, phase);
+      animatePlayer(g, p, phases.current, dt, snap.time, snap.snapTime);
     }
   });
 
@@ -207,9 +204,12 @@ function GameBallView({ sim, cameraMode, role }: { sim: GameSim; cameraMode: Cam
     const group = ballRef.current;
     if (group) {
       // In first-person the ball in the QB's hand is drawn by FirstPersonHands.
-      const hideInHand = modeRef.current === 'first' && roleRef.current === 'qb' && ball.state === 'held';
+      const preSnap = snap.phase === 'pre-snap';
+      const hideInHand = modeRef.current === 'first' && roleRef.current === 'qb' && ball.state === 'held' && !preSnap;
       group.visible = !hideInHand;
-      group.position.set(ball.x, ball.yYds, ball.z);
+      // Before the snap the ball is on the turf under the center.
+      if (preSnap) group.position.set(0, 0.1, 0);
+      else group.position.set(ball.x, ball.yYds, ball.z);
       if (ball.state === 'air' && ball.trailM.length >= 2) {
         const a = ball.trailM[ball.trailM.length - 2];
         const b = ball.trailM[ball.trailM.length - 1];
@@ -246,14 +246,15 @@ function FirstPersonHands({ sim, cameraMode }: { sim: GameSim; cameraMode: Camer
   const groupRef = useRef<THREE.Group>(null);
   const modeRef = useRef(cameraMode);
   modeRef.current = cameraMode;
-  const sleeve = useMemo(() => getBodyMaterial(HUSKIES_PURPLE, 0.75, 0.02), []);
-  const glove = useMemo(() => getBodyMaterial(HUSKIES_GOLD, 0.6, 0.05), []);
+  const sleeve = useMemo(() => getFabricMaterial(HUSKIES_PURPLE), []);
+  const glove = useMemo(() => getBodyMaterial('#e9e6df', 0.7, 0), []);
+  const skin = useMemo(() => getBodyMaterial('#8f5a35', 0.55, 0), []);
 
   useFrame(() => {
     const group = groupRef.current;
     if (!group) return;
     const snap = sim.getSnapshot();
-    const show = modeRef.current === 'first' && snap.role === 'qb' && snap.ball.state === 'held' && snap.phase !== 'result';
+    const show = modeRef.current === 'first' && snap.role === 'qb' && snap.ball.state === 'held' && snap.phase === 'live';
     group.visible = show;
     if (!show) return;
     // Children are laid out in camera space: +X right, +Y up, -Z forward.
@@ -263,35 +264,40 @@ function FirstPersonHands({ sim, cameraMode }: { sim: GameSim; cameraMode: Camer
 
   return (
     <group ref={groupRef} visible={false}>
-      <mesh material={sleeve} position={[0.66, -0.66, -0.72]} rotation={[-0.55, -0.5, 0.3]}>
-        <capsuleGeometry args={[0.075, 0.44, 4, 10]} />
+      {/* Forearm, coming up from the lower right */}
+      <mesh material={sleeve} position={[0.66, -0.68, -0.6]} rotation={[-0.75, 0, 0.42]}>
+        <capsuleGeometry args={[0.085, 0.26, 6, 18]} />
       </mesh>
-      <mesh material={glove} position={[0.5, -0.46, -0.98]} scale={[0.9, 0.78, 1.05]}>
-        <sphereGeometry args={[0.1, 14, 12]} />
+      <mesh material={skin} position={[0.545, -0.52, -0.8]} rotation={[-0.85, 0, 0.5]}>
+        <cylinderGeometry args={[0.043, 0.066, 0.32, 18]} />
       </mesh>
-      <group position={[0.46, -0.39, -1.08]} rotation={[0.25, 0.35, 0.6]} scale={0.82}>
+      <group position={[0.43, -0.37, -1.0]} rotation={[0.5, 0.5, 0.35]}>
         <FootballMesh />
+        {/* Palm behind the ball, fingers across the laces */}
+        <mesh material={glove} position={[0.075, -0.05, 0.02]} scale={[0.6, 1, 1.15]}>
+          <sphereGeometry args={[0.062, 16, 12]} />
+        </mesh>
+        {[-0.045, -0.012, 0.021, 0.054].map((z, i) => (
+          <mesh key={z} material={glove} position={[0.02, 0, z]} rotation={[0, 0, 0]}>
+            <torusGeometry args={[0.1 - Math.abs(i - 1.5) * 0.002, 0.0135, 8, 18, 1.5]} />
+          </mesh>
+        ))}
       </group>
     </group>
   );
 }
 
-export function GameScene({ sim, cameraMode, keysRef }: GameSceneProps) {
+export function GameScene({ sim, cameraMode, keysRef, paused }: GameSceneProps) {
   return (
     <Canvas
-      dpr={[1, 2]}
+      dpr={[1, 1.5]}
       shadows
       camera={{ fov: 60, near: 0.05, far: 700, position: [0, 3.1, -9] }}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
     >
-      <color attach="background" args={['#9dbede']} />
-      <fog attach="fog" args={[SCENE_FOG.color, SCENE_FOG.near, SCENE_FOG.far]} />
-      <GraphicsSetup />
-      <GameDriver sim={sim} keysRef={keysRef} />
+      <World ballOn={ballOnYard(sim.play)} />
+      <GameDriver sim={sim} keysRef={keysRef} paused={paused} />
       <CameraRig sim={sim} cameraMode={cameraMode} />
-      <SceneLights />
-      <Stadium />
-      <Field />
       <GamePlayers sim={sim} cameraMode={cameraMode} />
       <GameBallView sim={sim} cameraMode={cameraMode} role={sim.role} />
       <FirstPersonHands sim={sim} cameraMode={cameraMode} />
