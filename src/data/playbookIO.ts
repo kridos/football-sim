@@ -11,7 +11,9 @@ import { validatePlay } from './playIO';
 
 export const PLAYBOOK_STORAGE_KEY = 'gridiron-studio:playbook:v1';
 export const PLAYBOOK_SCHEMA_VERSION = 1 as const;
-export const DEFAULT_PLAYBOOK_NAME = 'Huskies Playbook';
+export const DEFAULT_PLAYBOOK_NAME = 'Frost Hounds Playbook';
+/** What it was called before. Playbooks nobody renamed follow along. */
+const OLD_PLAYBOOK_NAMES = ['Huskies Playbook', 'Scruskies Playbook'];
 
 export interface PlaybookEntry {
   /** Same as the play id: adding the same play again updates its entry. */
@@ -74,7 +76,7 @@ function slugify(value: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
-/** File name for a saved playbook, e.g. "huskies-playbook-playbook.json". */
+/** File name for a saved playbook, e.g. "frost-hounds-playbook-playbook.json". */
 export function playbookFileName(playbook: PlaybookDocument): string {
   return `${slugify(playbook.name) || 'playbook'}-playbook.json`;
 }
@@ -126,7 +128,7 @@ export function parsePlaybookJson(text: string): PlaybookParseResult {
   }
   return {
     ok: true,
-    playbook: { schemaVersion: PLAYBOOK_SCHEMA_VERSION, name: raw.name.trim(), entries },
+    playbook: { schemaVersion: PLAYBOOK_SCHEMA_VERSION, name: OLD_PLAYBOOK_NAMES.includes(raw.name.trim()) ? DEFAULT_PLAYBOOK_NAME : raw.name.trim(), entries },
   };
 }
 

@@ -23,6 +23,7 @@ import {
  * fields, or a short error message that can be shown in the UI.
  */
 
+/** Keeps the site's first name, so plays people already saved are still found. */
 export const PLAY_STORAGE_KEY = 'gridiron-studio:play:v1';
 
 export type PlayParseResult = { ok: true; play: PlayDocument } | { ok: false; error: string };

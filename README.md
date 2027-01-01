@@ -1,4 +1,4 @@
-# Gridiron Studio — 3D Football Play Simulator
+# Chalk & Turf — 3D Football Play Simulator
 
 An interactive 3D American football simulator. It has a timeline editor, a playbook with 78 offense plays (13 concepts against 6 coverages), 6 defense calls and 4 kicking plays, a written play guide, and a play mode where you control one player on the field.
 
@@ -10,6 +10,8 @@ An interactive 3D American football simulator. It has a timeline editor, a playb
 - **Show routes** draws dashed route lines on the field before the snap. They fade once the play starts. Each receiver's line has the color and number of their read.
 - **Read order** (Playbook and the route editor) sets who the quarterback looks at first, second, and so on.
 - **Playbook** keeps saved plays grouped by offense, defense and special teams. A page shows only the team the play is for, what the play is good against, and your own notes.
+- **Routes** can be changed in the Playbook and under **Edit routes** in the Studio. Pick a ready-made route, or add points to the route and make each one a sharp break or a curve. In the Playbook you can also drag a player to line him up somewhere else. **Undo** takes back route changes.
+- **Help** explains each part of the site.
 - **Play guide** explains each play in words with a diagram: what it is for, how it works, what it beats, what beats it, and what to call with it. The first page compares every offense play with every coverage. The text is in `src/data/guide.ts`.
 - **Edit timing** opens the timeline.
 
@@ -57,6 +59,14 @@ Receivers run the routes you draw. Everyone else reacts while the play runs, in 
 ## Player models
 
 The players were built in Blender (`src/assets/player.glb`). The body comes from the Blender Studio Human Base Meshes (CC0).
+
+## Names and licenses
+
+The Frost Hounds are a made-up team. This project is not connected to any school, league or game company. The build writes the license texts of the libraries it uses to `licenses.md`.
+
+## Visitor numbers
+
+The site can count visits with [GoatCounter](https://www.goatcounter.com), which uses no cookies. It is off until you put your GoatCounter code in `src/visits.ts`. It counts visits to the site, and how many of them opened the Playbook, the Play guide and Play mode.
 
 ## Run locally
 

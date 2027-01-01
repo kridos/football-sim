@@ -6,12 +6,12 @@ export { DEFENSE_COLOR, OFFENSE_COLOR } from './trackBuilder';
 /**
  * Phase 1 sample play: "Smash – Cover 2".
  *
- * Offense (Washington Huskies, purple jerseys, drives toward +Z): 5-step drop from under center, WR3 jets across
+ * Offense (Frost Hounds, purple jerseys, drives toward +Z): 5-step drop from under center, WR3 jets across
  * the formation before the snap, then runs a corner route from the left slot
  * while WR1 hitches underneath, TE runs a seam, WR2 runs a post from the right
  * and the RB check-releases to the right flat.
  *
- * Defense (Huskies gold jerseys): Cover 2 with the corners squatting, safeties in the deep
+ * Defense (Frost Hounds gold jerseys): Cover 2 with the corners squatting, safeties in the deep
  * halves and three linebackers in hook/curl drops. Linemen rush the passer.
  *
  * Timeline: 0.0-2.0 pre-snap (motion), 2.0 SNAP, 6.0 END.

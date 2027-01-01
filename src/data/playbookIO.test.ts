@@ -36,7 +36,7 @@ afterEach(() => {
 });
 
 describe('playbook entries', () => {
-  it('starts empty with the Huskies playbook name', () => {
+  it('starts empty with the Frost Hounds playbook name', () => {
     const pb = createEmptyPlaybook();
     expect(pb.name).toBe(DEFAULT_PLAYBOOK_NAME);
     expect(pb.entries).toEqual([]);
@@ -135,7 +135,7 @@ describe('playbook JSON', () => {
   });
 
   it('makes a safe file name', () => {
-    expect(playbookFileName(createEmptyPlaybook())).toBe('huskies-playbook-playbook.json');
+    expect(playbookFileName(createEmptyPlaybook())).toBe('frost-hounds-playbook-playbook.json');
     expect(playbookFileName({ ...createEmptyPlaybook(), name: '  Friday Night Lights! ' })).toBe(
       'friday-night-lights-playbook.json',
     );

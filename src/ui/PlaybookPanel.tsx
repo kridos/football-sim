@@ -7,6 +7,7 @@ import { usePlayStore } from '../store/playStore';
 import { playTitle, playUnit, type PlayDocument } from '../types/play';
 import { PrintPreview } from './PrintPreview';
 import { ReadsEditor } from './ReadsEditor';
+import { RouteTools } from './RouteTools';
 import { UnitTabs } from './UnitTabs';
 
 const BUTTON =
@@ -74,12 +75,12 @@ export function PlaybookPanel() {
   return (
     <aside
       aria-label="Playbook"
-      className="tl-scroll flex w-[300px] shrink-0 flex-col overflow-y-auto border-r border-plum-800 bg-plum-950/85 p-3"
+      className="tl-scroll flex w-[320px] shrink-0 flex-col overflow-y-auto border-r border-plum-800 bg-plum-950/85 p-3"
     >
       <h2 className="text-2xl font-bold leading-none text-white">Playbook</h2>
-      <p className="mt-0.5 text-[13px] leading-snug text-plum-400">
-        Save your plays here. Print them or save the playbook as a file.
-      </p>
+      <div className="mt-3 shrink-0">
+        <RouteTools />
+      </div>
 
       <label className="mt-3 block">
         <span className="text-xs font-bold text-plum-500">Playbook name</span>
@@ -90,7 +91,7 @@ export function PlaybookPanel() {
           maxLength={60}
           onChange={(event) => rename(event.target.value)}
           onBlur={(event) => {
-            if (event.target.value.trim() === '') rename('Huskies Playbook');
+            if (event.target.value.trim() === '') rename('Frost Hounds Playbook');
           }}
           className="mt-1 h-8 w-full rounded-lg bg-plum-900 px-2.5 text-xs font-semibold text-plum-100 ring-1 ring-white/10 outline-none focus:ring-gold-400/50"
         />

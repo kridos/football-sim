@@ -1,6 +1,6 @@
 import { Suspense, forwardRef, useCallback, useMemo, useRef } from 'react';
 import * as THREE from 'three';
-import { HUSKIES_PURPLE } from '../data/teams';
+import { TEAM_PURPLE } from '../data/teams';
 import type { PlayerTrack, TeamSide } from '../types/play';
 import { RealPlayer } from './RealPlayer';
 import { isLineman, type RigJoints } from './playerRig';
@@ -16,9 +16,9 @@ import { getContactShadowMaterial, getLabelTexture, labelAspect } from './textur
 
 const contactShadow = new THREE.CircleGeometry(0.62, 24).rotateX(-Math.PI / 2);
 
-/** Washington Huskies look: purple jersey + gold helmet/pants on offense, gold jersey + purple helmet/pants on defense. */
+/** Frost Hounds look: purple jersey + gold helmet/pants on offense, gold jersey + purple helmet/pants on defense. */
 const TEAM_LOOK: Record<TeamSide, { helmet: string; pants: string; facemask: string; stripe: string; sock: string; glove: string }> = {
-  offense: { helmet: '#a98f4e', pants: '#a5803a', facemask: '#2b1a52', stripe: HUSKIES_PURPLE, sock: '#3c2470', glove: '#e9e6df' },
+  offense: { helmet: '#a98f4e', pants: '#a5803a', facemask: '#2b1a52', stripe: TEAM_PURPLE, sock: '#3c2470', glove: '#e9e6df' },
   defense: { helmet: '#33196b', pants: '#33205e', facemask: '#c9b26a', stripe: '#c9b26a', sock: '#e4dfd0', glove: '#1c1c22' },
 };
 

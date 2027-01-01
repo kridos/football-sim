@@ -1,5 +1,6 @@
 import { usePlayStore } from '../store/playStore';
 import { ReadsEditor } from './ReadsEditor';
+import { RouteTools } from './RouteTools';
 
 /**
  * Route editor panel. Pick a player, then drag the rings on the field to move
@@ -9,32 +10,18 @@ import { ReadsEditor } from './ReadsEditor';
 export function EditBar() {
   const play = usePlayStore((state) => state.play);
   const editingPlayerId = usePlayStore((state) => state.editingPlayerId);
-  const selectedSegment = usePlayStore((state) => state.selectedSegment);
   const setEditingPlayer = usePlayStore((state) => state.setEditingPlayer);
   const closeEditMode = usePlayStore((state) => state.closeEditMode);
-
-  const selectedTrack = [...play.offense, ...play.defense].find((t) => t.id === editingPlayerId) ?? null;
-  const selectedSeg =
-    selectedSegment && selectedTrack?.id === selectedSegment.playerId
-      ? selectedTrack.segments.find((s) => s.id === selectedSegment.segmentId) ?? null
-      : null;
 
   const groups = [
     { title: 'Offense', tracks: play.offense },
     { title: 'Defense', tracks: play.defense },
   ];
 
-  let hint = 'Pick a player. Then drag the rings on the field to move waypoints.';
-  if (selectedTrack && selectedSeg) {
-    hint = `${selectedTrack.label} · ${selectedSeg.type} selected (${selectedSeg.startTime.toFixed(2)}s → ${selectedSeg.endTime.toFixed(2)}s). Drag a ring to move a waypoint.`;
-  } else if (selectedTrack) {
-    hint = `${selectedTrack.label} route. Drag a ring to move a waypoint. Pick a timeline block to highlight one segment.`;
-  }
-
   return (
     <aside
       aria-label="Route editor"
-      className="tl-scroll absolute left-3 top-3 z-20 max-h-[calc(100%-1.5rem)] w-[280px] overflow-y-auto max-w-[calc(100%-1.5rem)] rounded-xl border border-plum-700/80 bg-plum-950/90 p-3 shadow-2xl backdrop-blur"
+      className="tl-scroll absolute left-3 top-3 z-20 max-h-[calc(100%-1.5rem)] w-[320px] overflow-y-auto max-w-[calc(100%-1.5rem)] rounded-xl border border-plum-700/80 bg-plum-950/90 p-3 shadow-2xl backdrop-blur"
     >
       <div className="mb-2 flex items-center justify-between gap-2">
         <h2 className="text-xl font-bold text-white">Edit routes</h2>
@@ -83,11 +70,15 @@ export function EditBar() {
         ))}
       </div>
 
-      <ReadsEditor />
+      {editingPlayerId ? (
+        <div className="mt-3">
+          <RouteTools />
+        </div>
+      ) : (
+        <p className="mt-3 text-[13px] leading-snug text-plum-300">Pick a player to change his route.</p>
+      )}
 
-      <p role="status" className="mt-2 text-xs leading-snug text-plum-400">
-        {hint}
-      </p>
+      <ReadsEditor />
     </aside>
   );
 }

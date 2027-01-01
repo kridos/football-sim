@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { HUSKIES_DARK, HUSKIES_GOLD, HUSKIES_GOLD_BRIGHT, HUSKIES_PURPLE } from '../data/teams';
+import { TEAM_DARK, TEAM_GOLD, TEAM_GOLD_BRIGHT, TEAM_PURPLE } from '../data/teams';
 import { FIELD } from '../sim/units';
 
 /**
@@ -21,9 +21,9 @@ const FONT_STACK = '"Arial Black", "Helvetica Neue", Arial, sans-serif';
 
 export const END_ZONE_LABELS = {
   /** End zone the offense attacks (z = 100..110): purple with gold lettering. */
-  offense: { text: 'HUSKIES', z: 105, fill: HUSKIES_GOLD_BRIGHT },
+  offense: { text: 'FROST HOUNDS', z: 105, fill: TEAM_GOLD_BRIGHT },
   /** End zone the offense defends (z = -10..0): gold with dark purple lettering. */
-  defense: { text: 'HUSKIES', z: -5, fill: HUSKIES_DARK },
+  defense: { text: 'FROST HOUNDS', z: -5, fill: TEAM_DARK },
 } as const;
 
 export function createFieldTexture(): THREE.CanvasTexture {
@@ -67,9 +67,9 @@ export function createFieldTexture(): THREE.CanvasTexture {
     fillRect(-half, z, half, z + 5, even ? '#2c5a26' : '#366a2d');
   }
 
-  // End zones in Washington Huskies colors: gold for the defense (offense defends this one), purple for the offense.
-  fillRect(-half, backOffense, half, 0, HUSKIES_GOLD);
-  fillRect(-half, 100, half, backDefense, HUSKIES_PURPLE);
+  // End zones in Frost Hounds colors: gold for the defense (offense defends this one), purple for the offense.
+  fillRect(-half, backOffense, half, 0, TEAM_GOLD);
+  fillRect(-half, 100, half, backDefense, TEAM_PURPLE);
 
   // Subtle diagonal texture in the end zones for depth.
   ctx.save();

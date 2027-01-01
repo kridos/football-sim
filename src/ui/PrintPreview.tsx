@@ -60,13 +60,13 @@ export function PrintPreview({ playbook, onClose }: { playbook: PlaybookDocument
       <div className="print-pages flex flex-col gap-6 px-4 py-6">
         {/* Cover page with the contents list */}
         <article className={PAGE} aria-label="Playbook cover page">
-          <div className="text-[11px] font-bold uppercase tracking-[0.3em] text-[#4B2E83]">
+          <div className="text-[11px] font-bold uppercase tracking-[0.3em] text-[#55308F]">
             {TEAM_LABEL}
           </div>
           <h1 className="mt-2 text-4xl font-black leading-tight text-slate-900">{playbook.name}</h1>
           <div className="mt-1 text-sm text-slate-500">{date}</div>
 
-          <div className="mt-8 border-t-2 border-[#4B2E83] pt-4">
+          <div className="mt-8 border-t-2 border-[#55308F] pt-4">
             <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-slate-500">Contents</div>
             {playbook.entries.length === 0 ? (
               <p className="mt-2 text-sm text-slate-500">
@@ -76,7 +76,7 @@ export function PrintPreview({ playbook, onClose }: { playbook: PlaybookDocument
               <ol className="mt-2 space-y-1.5">
                 {entries.map((entry, index) => (
                   <li key={entry.id} className="flex items-baseline gap-2 text-sm">
-                    <span className="w-6 font-bold text-[#4B2E83]">{index + 1}.</span>
+                    <span className="w-6 font-bold text-[#55308F]">{index + 1}.</span>
                     <span className="font-semibold text-slate-900">{playTitle(entry.play)}</span>
                     <span className="ml-auto text-xs text-slate-500">
                       {unitLabel(playUnit(entry.play))}
@@ -89,7 +89,7 @@ export function PrintPreview({ playbook, onClose }: { playbook: PlaybookDocument
 
           <div className="mt-auto flex items-center justify-between text-[10px] text-slate-400">
             <span>{date}</span>
-            <span>Made with Gridiron Studio</span>
+            <span>Made with Chalk & Turf</span>
           </div>
         </article>
 
@@ -98,9 +98,9 @@ export function PrintPreview({ playbook, onClose }: { playbook: PlaybookDocument
           const play = entry.play;
           return (
             <article key={entry.id} className={PAGE} aria-label={`Play ${index + 1}: ${playTitle(play)}`}>
-              <header className="flex items-end justify-between gap-3 border-b-2 border-[#4B2E83] pb-2">
+              <header className="flex items-end justify-between gap-3 border-b-2 border-[#55308F] pb-2">
                 <div className="min-w-0">
-                  <div className="text-[10px] font-bold uppercase tracking-[0.25em] text-[#4B2E83]">
+                  <div className="text-[10px] font-bold uppercase tracking-[0.25em] text-[#55308F]">
                     {unitLabel(playUnit(play))} · Play {index + 1}
                   </div>
                   <h2 className="truncate text-2xl font-black leading-tight text-slate-900">{playTitle(play)}</h2>

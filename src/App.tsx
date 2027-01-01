@@ -6,12 +6,14 @@ import { PlaybookScreen } from './playbook/PlaybookScreen';
 import { Scene } from './scene/Scene';
 import { playbackClock } from './store/playbackClock';
 import { usePlayStore, type AppScreen } from './store/playStore';
-import { PRIMARY } from './ui/controls';
+import { PRIMARY, QUIET } from './ui/controls';
 import { EditBar } from './ui/EditBar';
+import { HelpButton } from './ui/HelpDialog';
 import { LibraryPanel } from './ui/LibraryPanel';
 import { NoticeToast } from './ui/NoticeToast';
 import { PlayToolbar } from './ui/PlayToolbar';
 import { TimelineDrawer } from './ui/TimelineDrawer';
+import { countVisit } from './visits';
 
 const SCREENS: { id: AppScreen; label: string; title: string }[] = [
   { id: 'studio', label: 'Studio', title: 'Watch the play in 3D and move the routes' },
@@ -26,6 +28,11 @@ export default function App() {
   const togglePlay = usePlayStore((state) => state.togglePlay);
   const libraryOpen = usePlayStore((state) => state.libraryOpen);
   const editMode = usePlayStore((state) => state.editMode);
+
+  useEffect(() => {
+    countVisit('/', false);
+    if (screen !== 'studio') countVisit(screen === 'game' ? 'play-it' : screen);
+  }, [screen]);
 
   // Space toggles play/pause on the Studio and Playbook screens, except while typing in a form field.
   useEffect(() => {
@@ -80,7 +87,7 @@ export default function App() {
   return (
     <div className="flex h-full w-full flex-col overflow-hidden bg-plum-950 text-plum-100">
       <header className="flex items-center gap-2 px-4 py-2">
-        <div className="mr-4 hidden whitespace-nowrap font-display text-xl font-bold text-white sm:block">Gridiron Studio</div>
+        <div className="mr-4 hidden whitespace-nowrap font-display text-xl font-bold text-white sm:block">Chalk & Turf</div>
         <nav aria-label="Screens" className="flex min-w-0 items-center gap-1">
           {SCREENS.map((item) => (
             <button
@@ -97,11 +104,14 @@ export default function App() {
             </button>
           ))}
         </nav>
-        {screen !== 'learn' ? (
-          <button type="button" onClick={() => setScreen('game')} className={`${PRIMARY} ml-auto`}>
-            Play it
-          </button>
-        ) : null}
+        <div className="ml-auto flex items-center gap-1">
+          <HelpButton topic={screen} className={QUIET} />
+          {screen !== 'learn' ? (
+            <button type="button" onClick={() => setScreen('game')} className={PRIMARY}>
+              Play it
+            </button>
+          ) : null}
+        </div>
       </header>
       {screen === 'learn' ? null : <PlayToolbar />}
 
