@@ -5,7 +5,8 @@ import { goodAgainst } from '../data/guide';
 import { redrawManTracks } from '../data/manCoverages';
 import { withRead } from '../data/reads';
 import { SAMPLE_PLAY } from '../data/samplePlay';
-import { duplicatePlay as duplicatePlayDoc, flipPlayHorizontal, updateWaypointInPlay } from '../sim/routeOps';
+import { movePoint, routePoints } from '../sim/routeEdit';
+import { duplicatePlay as duplicatePlayDoc, flipPlayHorizontal } from '../sim/routeOps';
 import { updateSegmentTimesInPlay, type SegmentTimes } from '../sim/timelineOps';
 import { clamp } from '../sim/units';
 import type { PlayDocument, PlayUnit, Vec2 } from '../types/play';
@@ -73,8 +74,17 @@ interface PlayStoreState {
   selectSegment: (selection: SelectedSegment | null) => void;
   /** Retime one segment. Creates a new play document; the playhead stays where it is. */
   updateSegmentTimes: (playerId: string, segmentId: string, times: SegmentTimes) => void;
-  /** Move one waypoint to a field position. Creates a new play document. */
-  updateWaypoint: (playerId: string, segmentId: string, waypointIndex: number, point: Vec2) => void;
+  /** The route point picked on the selected player, counted from the start of his route. */
+  selectedPoint: number | null;
+  selectPoint: (playerId: string, point: number | null) => void;
+  /** Move one point of a route. Creates a new play document. */
+  movePoint: (playerId: string, point: number, at: Vec2) => void;
+  /** Change the play with one of the routeEdit functions. */
+  editPlay: (edit: (play: PlayDocument) => PlayDocument) => void;
+  /** Plays to go back to. Call remember() before a change that undo should take back. */
+  past: PlayDocument[];
+  remember: () => void;
+  undo: () => void;
   /** Move the play to another playbook section. */
   setUnit: (unit: PlayUnit) => void;
   /** Place a receiver in the read order (0 = first), or null to take them out. */
@@ -107,6 +117,8 @@ export const usePlayStore = create<PlayStoreState>((set, get) => ({
   snapEnabled: true,
   drawerOpen: false,
   selectedSegment: null,
+  selectedPoint: null,
+  past: [],
   libraryOpen: false,
   showRoutes: true,
   editMode: false,
@@ -117,12 +129,12 @@ export const usePlayStore = create<PlayStoreState>((set, get) => ({
     const state = get();
     if (state.screen === screen) return;
     if (state.isPlaying) get().setPlaying(false);
-    set({ screen, libraryOpen: false, editMode: false, editingPlayerId: null, selectedSegment: null });
+    set({ screen, libraryOpen: false, editMode: false, editingPlayerId: null, selectedSegment: null, selectedPoint: null });
   },
 
   setPlay: (play) => {
     playbackClock.setTime(0, true);
-    set({ play, isPlaying: false, selectedPlayerId: null, selectedSegment: null, editingPlayerId: null });
+    set({ play, isPlaying: false, selectedPlayerId: null, selectedSegment: null, selectedPoint: null, past: [], editingPlayerId: null });
   },
 
   setPlaying: (isPlaying) => {
@@ -159,6 +171,7 @@ export const usePlayStore = create<PlayStoreState>((set, get) => ({
   selectSegment: (selection) =>
     set((state) => ({
       selectedSegment: selection,
+      selectedPoint: null,
       // Picking a timeline block also selects that player in the route / playbook editor.
       editingPlayerId: selection ? selection.playerId : state.editingPlayerId,
     })),
@@ -169,15 +182,46 @@ export const usePlayStore = create<PlayStoreState>((set, get) => ({
       return play === state.play ? state : { play: redrawManTracks(play) };
     }),
 
-  updateWaypoint: (playerId, segmentId, waypointIndex, point) =>
+  selectPoint: (playerId, point) =>
     set((state) => {
-      const play = updateWaypointInPlay(state.play, playerId, segmentId, waypointIndex, point);
+      const track = [...state.play.offense, ...state.play.defense].find((t) => t.id === playerId);
+      const picked = track && point !== null ? routePoints(track)[point] : undefined;
+      return {
+        editingPlayerId: playerId,
+        selectedPoint: picked ? point : null,
+        selectedSegment: picked ? { playerId, segmentId: picked.segmentId } : null,
+      };
+    }),
+
+  movePoint: (playerId, point, at) => get().editPlay((play) => movePoint(play, playerId, point, at)),
+
+  editPlay: (edit) =>
+    set((state) => {
+      const play = edit(state.play);
       return play === state.play ? state : { play: redrawManTracks(play) };
+    }),
+
+  remember: () => set((state) => ({ past: [...state.past.slice(-49), state.play] })),
+
+  undo: () =>
+    set((state) => {
+      // Dragging a point nowhere leaves nothing to take back.
+      const past = state.past.filter((p) => p.id === state.play.id);
+      const same = (p: PlayDocument) => p.offense === state.play.offense && p.defense === state.play.defense && p.reads === state.play.reads;
+      while (past.length && same(past.at(-1)!)) past.pop();
+      const back = past.pop();
+      if (!back) return { past };
+      const { offense, defense, reads, duration } = back;
+      // Only the routes go back. What was typed in the meantime stays.
+      return { past, play: { ...state.play, offense, defense, reads, duration }, selectedPoint: null, selectedSegment: null };
     }),
 
   setUnit: (unit) => set((state) => ({ play: { ...state.play, unit } })),
 
-  setRead: (playerId, place) => set((state) => ({ play: withRead(state.play, playerId, place) })),
+  setRead: (playerId, place) => {
+    get().remember();
+    set((state) => ({ play: withRead(state.play, playerId, place) }));
+  },
 
   setNote: (key, text) => set((state) => ({ play: { ...state.play, [key]: text } })),
 
@@ -207,15 +251,19 @@ export const usePlayStore = create<PlayStoreState>((set, get) => ({
 
   closeEditMode: () => set({ editMode: false, editingPlayerId: null, selectedSegment: null }),
 
-  setEditingPlayer: (editingPlayerId) => set({ editingPlayerId, selectedSegment: null }),
+  setEditingPlayer: (editingPlayerId) => set({ editingPlayerId, selectedSegment: null, selectedPoint: null }),
 
-  flipPlay: () => set((state) => ({ play: flipPlayHorizontal(state.play) })),
+  flipPlay: () => {
+    get().remember();
+    set((state) => ({ play: flipPlayHorizontal(state.play) }));
+  },
 
   duplicatePlay: () =>
     set((state) => ({
       // The copy gets a new id, so the guide no longer knows it: keep its description.
       play: { ...duplicatePlayDoc(state.play), goodAgainst: goodAgainst(state.play) },
       selectedSegment: null,
+      selectedPoint: null,
     })),
 
   setNotice: (kind, text) =>

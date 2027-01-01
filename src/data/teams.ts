@@ -1,14 +1,14 @@
 /**
- * Washington Huskies team colors.
+ * The Frost Hounds, a made-up team. Their name, purple and gold are not any real school's.
  *
- * The offense wears the Huskies purple jersey, and the defense wears the
- * Huskies gold jersey. Both sides use the same purple and gold palette.
+ * The offense wears the Frost Hounds purple jersey, and the defense wears the
+ * Frost Hounds gold jersey. Both sides use the same purple and gold palette.
  */
-export const HUSKIES_PURPLE = '#4B2E83';
-export const HUSKIES_GOLD = '#B7A57A';
+export const TEAM_PURPLE = '#55308F';
+export const TEAM_GOLD = '#C4A666';
 /** Brighter gold for small accents, rings and route lines that must show on dark turf. */
-export const HUSKIES_GOLD_BRIGHT = '#FFC72C';
+export const TEAM_GOLD_BRIGHT = '#FFCB3D';
 /** Dark purple ink for text and outlines on gold. */
-export const HUSKIES_DARK = '#24124d';
+export const TEAM_DARK = '#24124d';
 
-export const TEAM_LABEL = 'Washington Huskies';
+export const TEAM_LABEL = 'Frost Hounds';

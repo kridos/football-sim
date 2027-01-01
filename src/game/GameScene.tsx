@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import type { RefObject } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { HUSKIES_GOLD_BRIGHT, HUSKIES_PURPLE } from '../data/teams';
+import { TEAM_GOLD_BRIGHT, TEAM_PURPLE } from '../data/teams';
 import { FootballMesh } from '../scene/Football';
 import { PlayerFigure } from '../scene/PlayerFigure';
 import { animatePlayer } from '../scene/playerRig';
@@ -208,7 +208,7 @@ function GameBallView({ sim, role, view }: { sim: AnySim; role: GameRoleId; view
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(GAME.trailMax * 3), 3));
     geometry.setDrawRange(0, 0);
-    const material = new THREE.LineBasicMaterial({ color: HUSKIES_GOLD_BRIGHT, transparent: true, opacity: 0.75 });
+    const material = new THREE.LineBasicMaterial({ color: TEAM_GOLD_BRIGHT, transparent: true, opacity: 0.75 });
     const line = new THREE.Line(geometry, material);
     line.frustumCulled = false;
     return line;
@@ -268,7 +268,7 @@ function GameBallView({ sim, role, view }: { sim: AnySim; role: GameRoleId; view
 function FirstPersonHands({ sim, view }: { sim: AnySim; view: GameView }) {
   const camera = useThree((state) => state.camera);
   const groupRef = useRef<THREE.Group>(null);
-  const sleeve = useMemo(() => getFabricMaterial(HUSKIES_PURPLE), []);
+  const sleeve = useMemo(() => getFabricMaterial(TEAM_PURPLE), []);
   const glove = useMemo(() => getBodyMaterial('#e9e6df', 0.7, 0), []);
   const skin = useMemo(() => getBodyMaterial('#8f5a35', 0.55, 0), []);
 

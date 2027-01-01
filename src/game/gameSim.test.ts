@@ -31,7 +31,7 @@ function track(
     id,
     label,
     side,
-    color: side === 'offense' ? '#4B2E83' : '#B7A57A',
+    color: side === 'offense' ? '#55308F' : '#C4A666',
     number,
     startPos,
     segments: segs.map((s, i) => ({

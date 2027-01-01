@@ -7,6 +7,8 @@ import tailwindcss from '@tailwindcss/vite';
 export default defineConfig({
   base: './',
   plugins: [react(), tailwindcss()],
+  // The libraries ask that their license texts travel with the site.
+  build: { license: { fileName: 'licenses.md' } },
   server: {
     host: '0.0.0.0',
     port: 3000,

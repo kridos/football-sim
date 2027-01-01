@@ -22,11 +22,13 @@ export function Choice<T extends string>({
   value,
   options,
   onChange,
+  disabled,
 }: {
   label: string;
   value: T;
   options: readonly (readonly [T, string])[];
   onChange: (value: T) => void;
+  disabled?: boolean;
 }) {
   return (
     <div role="group" aria-label={label} className="flex rounded-md bg-plum-800 p-1">
@@ -35,8 +37,9 @@ export function Choice<T extends string>({
           key={id}
           type="button"
           aria-pressed={value === id}
+          disabled={disabled}
           onClick={() => onChange(id)}
-          className={`h-8 flex-1 whitespace-nowrap rounded px-3 text-sm font-semibold transition-colors ${
+          className={`h-8 flex-1 whitespace-nowrap rounded px-3 disabled:cursor-not-allowed disabled:opacity-50 text-sm font-semibold transition-colors ${
             value === id ? 'bg-plum-50 text-plum-950' : 'text-plum-200 hover:text-white'
           }`}
         >

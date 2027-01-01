@@ -1,4 +1,4 @@
-import { HUSKIES_GOLD, HUSKIES_PURPLE } from './teams';
+import { TEAM_GOLD, TEAM_PURPLE } from './teams';
 import type {
   EasingName,
   EventType,
@@ -14,9 +14,9 @@ import type {
  * library). They keep the play data files short and consistent.
  */
 
-/** Washington Huskies jersey colors: purple for the offense, gold for the defense. */
-export const OFFENSE_COLOR = HUSKIES_PURPLE;
-export const DEFENSE_COLOR = HUSKIES_GOLD;
+/** Frost Hounds jersey colors: purple for the offense, gold for the defense. */
+export const OFFENSE_COLOR = TEAM_PURPLE;
+export const DEFENSE_COLOR = TEAM_GOLD;
 
 export interface SegmentInit {
   type: SegmentType;

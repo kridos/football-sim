@@ -4,7 +4,9 @@ import { useThree, type ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
 import { getCompiledPlay } from '../sim/evaluate';
 import { usePlayStore } from '../store/playStore';
-import type { PlayerTrack, Vec2 } from '../types/play';
+import { manAssignments } from '../data/manCoverages';
+import { routePoints } from '../sim/routeEdit';
+import type { PlayerTrack } from '../types/play';
 import { SEGMENT_COLORS } from '../ui/timeline/palette';
 
 /**
@@ -25,9 +27,7 @@ const HANDLE_RADIUS = 0.68;
 
 interface DragState {
   pointerId: number;
-  playerId: string;
-  segmentId: string;
-  waypointIndex: number;
+  point: number;
 }
 
 /** Gate component: hooks live in RouteEditHandles, mounted only while editing. */
@@ -40,7 +40,7 @@ export function RouteEditor() {
 
 function RouteEditHandles({ playerId }: { playerId: string }) {
   const play = usePlayStore((state) => state.play);
-  const selectedSegment = usePlayStore((state) => state.selectedSegment);
+  const selectedPoint = usePlayStore((state) => state.selectedPoint);
   const camera = useThree((state) => state.camera);
   const gl = useThree((state) => state.gl);
   const controls = useThree((state) => state.controls) as { enabled: boolean } | null;
@@ -78,7 +78,7 @@ function RouteEditHandles({ playerId }: { playerId: string }) {
   // Release the window listeners and OrbitControls if the editor closes mid-drag.
   useEffect(() => () => cleanupRef.current?.(), []);
 
-  const beginDrag = (event: ThreeEvent<PointerEvent>, segmentId: string, waypointIndex: number) => {
+  const beginDrag = (event: ThreeEvent<PointerEvent>, point: number) => {
     if (event.button !== 0 || dragRef.current) return;
     event.stopPropagation();
 
@@ -88,8 +88,9 @@ function RouteEditHandles({ playerId }: { playerId: string }) {
     const ndc = new THREE.Vector2();
     const hit = new THREE.Vector3();
 
-    usePlayStore.getState().selectSegment({ playerId, segmentId });
-    dragRef.current = { pointerId, playerId, segmentId, waypointIndex };
+    usePlayStore.getState().remember();
+    usePlayStore.getState().selectPoint(playerId, point);
+    dragRef.current = { pointerId, point };
 
     if (controls) controls.enabled = false;
     dom.style.cursor = 'grabbing';
@@ -114,8 +115,7 @@ function RouteEditHandles({ playerId }: { playerId: string }) {
       );
       raycaster.setFromCamera(ndc, camera);
       if (!raycaster.ray.intersectPlane(GROUND, hit)) return;
-      const point: Vec2 = [hit.x, hit.z];
-      usePlayStore.getState().updateWaypoint(drag.playerId, drag.segmentId, drag.waypointIndex, point);
+      usePlayStore.getState().movePoint(playerId, drag.point, [hit.x, hit.z]);
     }
 
     function onEnd(e: PointerEvent) {
@@ -147,14 +147,13 @@ function RouteEditHandles({ playerId }: { playerId: string }) {
           renderOrder={5}
         />
       ))}
-      {track.segments.map((segment) =>
-        segment.waypoints.map((wp, index) => {
-          const selected =
-            selectedSegment?.playerId === playerId && selectedSegment.segmentId === segment.id;
-          const color = SEGMENT_COLORS[segment.type];
-          const label = `${track.label} ${segment.type} waypoint ${index + 1}`;
+      {(manAssignments(play).has(playerId) ? [] : routePoints(track)).map((point, index) => {
+          const wp = point.at;
+          const selected = index === selectedPoint;
+          const color = SEGMENT_COLORS[point.type];
+          const label = `${track.label} route point ${index + 1}`;
           return (
-            <group key={`${segment.id}:${index}`} position={[wp[0], HANDLE_Y, wp[1]]}>
+            <group key={index} position={[wp[0], HANDLE_Y, wp[1]]}>
               {selected ? (
                 <mesh rotation={[-Math.PI / 2, 0, 0]} renderOrder={11}>
                   <ringGeometry args={[HANDLE_RADIUS + 0.22, HANDLE_RADIUS + 0.44, 32]} />
@@ -165,7 +164,7 @@ function RouteEditHandles({ playerId }: { playerId: string }) {
                 name={label}
                 renderOrder={12}
                 scale={selected ? 1.12 : 1}
-                onPointerDown={(event) => beginDrag(event, segment.id, index)}
+                onPointerDown={(event) => beginDrag(event, index)}
                 onPointerOver={() => {
                   if (!dragRef.current) domCursor(gl.domElement, 'grab');
                 }}
@@ -182,8 +181,7 @@ function RouteEditHandles({ playerId }: { playerId: string }) {
               </mesh>
             </group>
           );
-        }),
-      )}
+        })}
     </group>
   );
 }

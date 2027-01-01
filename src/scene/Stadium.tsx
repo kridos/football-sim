@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { HUSKIES_GOLD_BRIGHT, HUSKIES_PURPLE } from '../data/teams';
+import { TEAM_GOLD_BRIGHT, TEAM_PURPLE } from '../data/teams';
 import { FIELD } from '../sim/units';
 
 /**
@@ -40,7 +40,7 @@ function seeded(seed: number): () => number {
   };
 }
 
-const SHIRTS = ['#4b2e83', '#4b2e83', '#4b2e83', '#5d3f9a', '#b7a57a', '#b7a57a', '#d9d4c5', '#23232b', '#33395a', '#8a2f36'];
+const SHIRTS = ['#55308f', '#55308f', '#55308f', '#5d3f9a', '#c4a666', '#c4a666', '#d9d4c5', '#23232b', '#33395a', '#8a2f36'];
 const SKIN = ['#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#5c3a1e', '#f5d0a9'];
 
 function standMatrix(stand: StandSpec): THREE.Matrix4 {
@@ -162,14 +162,14 @@ function LedBoards() {
     canvas.width = 2048;
     canvas.height = 96;
     const ctx = canvas.getContext('2d')!;
-    ctx.fillStyle = HUSKIES_PURPLE;
+    ctx.fillStyle = TEAM_PURPLE;
     ctx.fillRect(0, 0, 2048, 96);
     ctx.font = '900 44px "Arial Black", Arial, sans-serif';
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'center';
-    ['GO HUSKIES', 'GRIDIRON STUDIO', 'GO HUSKIES', 'DEFENSE'].forEach((text, i) => {
-      ctx.fillStyle = i % 2 ? '#ffffff' : HUSKIES_GOLD_BRIGHT;
-      ctx.fillText(text, 256 + i * 512, 50);
+    ['GO FROST HOUNDS', 'CHALK & TURF', 'GO FROST HOUNDS', 'DEFENSE'].forEach((text, i) => {
+      ctx.fillStyle = i % 2 ? '#ffffff' : TEAM_GOLD_BRIGHT;
+      ctx.fillText(text, 256 + i * 512, 50, 440);
     });
     // Visible LED pixels up close.
     ctx.fillStyle = 'rgba(0,0,0,0.28)';

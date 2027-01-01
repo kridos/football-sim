@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { READ_NAMES, playReads, readColor } from '../data/reads';
 import { playTitle, playUnit, type PlayDocument } from '../types/play';
 import { Choice, Key, PRIMARY, SECONDARY, SELECT } from '../ui/controls';
+import { HelpButton } from '../ui/HelpDialog';
 import type { GameView } from './GameScene';
 import { roleGroups, type GameAim, type GameControl, type GameRoleId, type GameSim, type GameSnapshot, type RowGrade } from './gameSim';
 import { KickSim } from './kickSim';
@@ -303,6 +304,7 @@ function Menu({ sim, play, role, control, aimMode, view, mouse, phase, onRole, o
               Restart the play
             </button>
           ) : null}
+          <HelpButton topic="game" label="How to play" className={`${SECONDARY} flex-1`} />
           <button type="button" onClick={onExit} className={`${SECONDARY} flex-1`}>
             Back to Studio
           </button>
