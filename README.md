@@ -66,7 +66,7 @@ The Frost Hounds are a made-up team. This project is not connected to any school
 
 ## Visitor numbers
 
-The site can count visits with [GoatCounter](https://www.goatcounter.com), which uses no cookies. It is off until you put your GoatCounter code in `src/visits.ts`. It counts visits to the site, and how many of them opened the Playbook, the Play guide and Play mode.
+The site can count visits with [GoatCounter](https://www.goatcounter.com), which uses no cookies. The GoatCounter code is in `src/visits.ts`, and an empty code turns counting off. Only the published site counts, not your own computer. It counts visits to the site, and how many of them opened the Playbook, the Play guide and Play mode.
 
 ## Run locally
 

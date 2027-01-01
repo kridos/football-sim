@@ -4,7 +4,7 @@
  * Sign up at https://www.goatcounter.com and put the code you picked here. With the code
  * "my-site", the numbers are at https://my-site.goatcounter.com. Empty means nothing is counted.
  */
-const CODE: string = '';
+const CODE: string = 'kdoshi2';
 
 /** Only the published site counts, so your own work on localhost does not. */
 export const COUNTING = CODE !== '' && import.meta.env.PROD && !/^(localhost|127\.|0\.0\.0\.0|192\.168\.)/.test(location.hostname);
