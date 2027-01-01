@@ -50,6 +50,19 @@ describe('kicking plays', () => {
     expect(kick(make('field-goal'), 0.99).title).toContain('wide');
   });
 
+  it('the holder holds until the kick, and only then protects the kicker', () => {
+    const sim = make('field-goal', 'h');
+    expect(sim.goal).toContain('hold the ball');
+    const start = me(sim.getSnapshot());
+    const said = new Set<string>();
+    finish(sim, (s) => {
+      if (s.phase === 'live') said.add(sim.prompt().text);
+      if (s.phase === 'live' && s.ball.state === 'held') expect(Math.hypot(me(s).x - start.x, me(s).z - start.z)).toBeLessThan(0.1);
+      return FORWARD;
+    });
+    expect([...said]).toEqual(['Hold the ball for the kicker', 'Protect the kicker']);
+  });
+
   it('misses on the side you aim at', () => {
     const sim = make('field-goal');
     sim.aim(120, 0); // mouse right

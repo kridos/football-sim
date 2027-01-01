@@ -236,6 +236,11 @@ export class KickSim {
     return this.role === this.kickerId;
   }
 
+  /** The kicker and the holder have a job on the ball, so they stay put until it is kicked. */
+  private get onTheBall(): boolean {
+    return this.stage === 'setup' && (this.kicks || this.role === 'h');
+  }
+
   private get waiting(): boolean {
     return this.kicks && !this.shot;
   }
@@ -279,12 +284,12 @@ export class KickSim {
     this.time += dt;
     if (this.phase === 'pre-snap' && this.time >= this.play.snapTime) {
       this.phase = 'live';
-      if (this.control === 'wasd' && !this.kicks) this.takeOver();
+      if (this.control === 'wasd' && !this.onTheBall) this.takeOver();
       this.publish();
     }
     if (this.phase === 'live') {
       const keys = move.forward || move.back || move.left || move.right;
-      if (keys && (!this.kicks || this.stage !== 'setup')) this.takeOver();
+      if (keys && !this.onTheBall) this.takeOver();
       if (this.ctrl) this.moveYou(dt, move);
     }
     this.send();
@@ -710,6 +715,7 @@ export class KickSim {
   /** One sentence for the menu. */
   get goal(): string {
     if (this.kicks) return this.kind === 'onside' ? 'Kick it just past ten yards so your team can get it back.' : 'Aim, then click while the bar is in the gold.';
+    if (this.role === 'h') return 'Catch the snap and hold the ball for the kicker.';
     if (this.role === 'ret' && this.kind !== 'onside' && this.kind !== 'field-goal') return 'Get under the ball, catch it and run it back.';
     if (this.kind === 'onside') return 'Get to the ball first.';
     if (this.kicking) return this.kind === 'field-goal' ? 'Hold your block until the kick is away.' : 'Run down the field and tackle the returner.';
@@ -732,7 +738,7 @@ export class KickSim {
       if (this.field.bodies.get(this.role)?.foe) return { text: 'You are blocked', keys: [['Click', 'Click fast to get free']] };
       return { text: 'Tackle the returner', keys: [['Click', 'Dive at him'], move] };
     }
-    if (this.kicks && stage === 'setup') return { text: 'Kicking', keys: [] };
+    if (this.onTheBall) return { text: this.kicks ? 'Kicking' : 'Hold the ball for the kicker', keys: [] };
     if (kind === 'field-goal' || (kind === 'punt' && stage === 'setup')) {
       if (this.kicking) return { text: 'Protect the kicker', keys: [] };
       return this.field.bodies.get(this.role)?.foe
