@@ -1,5 +1,30 @@
 @import "tailwindcss";
 
+/* Purple and gold from the uniforms. Gold is kept for the main action and what is selected. */
+@theme {
+  --font-sans: "Avenir Next", "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --font-display: "Avenir Next Condensed", "Bahnschrift SemiCondensed", "Roboto Condensed", "Arial Narrow", sans-serif;
+  --color-chalk: #f7f3ff;
+  --color-turf: #1f7042;
+  --color-plum-50: #f7f3ff;
+  --color-plum-100: #ece5fb;
+  --color-plum-200: #d9cff0;
+  --color-plum-300: #c3b6e0;
+  --color-plum-400: #a898cc;
+  --color-plum-500: #8a79b3;
+  --color-plum-600: #65539a;
+  --color-plum-700: #4b3a7c;
+  --color-plum-800: #3a2a66;
+  --color-plum-900: #2c1e52;
+  --color-plum-950: #20143f;
+  --color-gold-50: #fff8e0;
+  --color-gold-200: #fbe3a0;
+  --color-gold-300: #f8d471;
+  --color-gold-400: #f2c14e;
+  --color-gold-500: #d9a42e;
+  --color-gold-950: #3d2c05;
+}
+
 html,
 body,
 #root {
@@ -9,10 +34,34 @@ body,
 body {
   margin: 0;
   overflow: hidden;
-  background-color: #020617;
-  color: #e2e8f0;
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background-color: var(--color-plum-950);
+  color: var(--color-plum-100);
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+}
+
+button,
+summary,
+select,
+input[type="range"] {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-gold-400);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
 }
 
 canvas {
@@ -23,7 +72,7 @@ canvas {
 /* Timeline drawer scrollbars */
 .tl-scroll {
   scrollbar-width: thin;
-  scrollbar-color: #334155 #0b1220;
+  scrollbar-color: var(--color-plum-700) var(--color-plum-950);
 }
 
 .tl-scroll::-webkit-scrollbar {
@@ -32,21 +81,21 @@ canvas {
 }
 
 .tl-scroll::-webkit-scrollbar-track {
-  background: #0b1220;
+  background: var(--color-plum-950);
 }
 
 .tl-scroll::-webkit-scrollbar-thumb {
-  background: #334155;
+  background: var(--color-plum-700);
   border-radius: 9999px;
-  border: 2px solid #0b1220;
+  border: 2px solid var(--color-plum-950);
 }
 
 .tl-scroll::-webkit-scrollbar-thumb:hover {
-  background: #475569;
+  background: var(--color-plum-600);
 }
 
 .tl-scroll::-webkit-scrollbar-corner {
-  background: #0b1220;
+  background: var(--color-plum-950);
 }
 
 /* Playbook print layout: only the print preview pages are printed. */

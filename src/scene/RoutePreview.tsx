@@ -2,13 +2,15 @@ import { useMemo, useRef } from 'react';
 import { Line } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { isEligibleReceiver, playReads, readColor } from '../data/reads';
 import { getCompiledPlay } from '../sim/evaluate';
-import { playbackClock } from '../store/playbackClock';
-import { usePlayStore } from '../store/playStore';
+import type { PlayDocument } from '../types/play';
+import { getLabelTexture, labelAspect } from './textures';
 
 /**
  * Every player's route as a dashed line on the turf. Bright before the snap,
- * faint once the play is running so the players stay easy to see.
+ * faint once the play is running so the players stay easy to see. Receivers in
+ * the read order get the color and number of their read.
  */
 
 const OFFENSE_LINE = '#ffffff';
@@ -24,16 +26,26 @@ interface Route {
   /** Flat arrowhead at the end of the route. */
   tip: THREE.Vector3;
   yaw: number;
+  /** Place in the read order, or -1. */
+  read: number;
 }
 
-export function RoutePreview() {
-  const play = usePlayStore((state) => state.play);
-  const show = usePlayStore((state) => state.showRoutes);
+interface RoutePreviewProps {
+  play: PlayDocument;
+  /** Play time in seconds, read every frame. */
+  getTime: () => number;
+  /** Play mode: leave out blockers, and the defense so the coverage stays a surprise. */
+  receiversOnly?: boolean;
+}
+
+export function RoutePreview({ play, getTime, receiversOnly = false }: RoutePreviewProps) {
   const group = useRef<THREE.Group>(null);
 
   const routes = useMemo(() => {
     const out: Route[] = [];
+    const reads = playReads(play);
     for (const player of getCompiledPlay(play).players) {
+      if (receiversOnly && (player.track.side === 'defense' || !isEligibleReceiver(player.track.id))) continue;
       const points: THREE.Vector3[] = [];
       for (const segment of player.segments) {
         if (!segment.curve) continue;
@@ -47,21 +59,21 @@ export function RoutePreview() {
       const last = player.segments[player.segments.length - 1];
       out.push({
         id: player.track.id,
-        color: player.track.side === 'offense' ? OFFENSE_LINE : DEFENSE_LINE,
+        color: readColor(reads, player.track.id) ?? (player.track.side === 'offense' ? OFFENSE_LINE : DEFENSE_LINE),
+        read: reads.indexOf(player.track.id),
         points,
         tip,
         yaw: last.endYaw,
       });
     }
     return out;
-  }, [play]);
+  }, [play, receiversOnly]);
 
   useFrame(() => {
     const root = group.current;
     if (!root) return;
-    const { snapTime } = usePlayStore.getState().play;
     // Fades over the first half second after the snap.
-    const k = THREE.MathUtils.clamp((playbackClock.getTime() - snapTime) / 0.5, 0, 1);
+    const k = THREE.MathUtils.clamp((getTime() - play.snapTime) / 0.5, 0, 1);
     const opacity = THREE.MathUtils.lerp(PRE_SNAP_OPACITY, LIVE_OPACITY, k);
     root.traverse((object) => {
       const material = (object as THREE.Mesh).material as THREE.Material | undefined;
@@ -69,7 +81,6 @@ export function RoutePreview() {
     });
   });
 
-  if (!show) return null;
   return (
     <group ref={group}>
       {routes.map((route) => (
@@ -89,6 +100,11 @@ export function RoutePreview() {
             <circleGeometry args={[0.45, 3]} />
             <meshBasicMaterial color={route.color} transparent depthWrite={false} side={THREE.DoubleSide} />
           </mesh>
+          {route.read >= 0 ? (
+            <sprite position={[route.tip.x, 1.1, route.tip.z]} scale={[1.3 * labelAspect('1'), 1.3, 1]}>
+              <spriteMaterial map={getLabelTexture(String(route.read + 1), route.color)} transparent depthWrite={false} />
+            </sprite>
+          ) : null}
         </group>
       ))}
     </group>

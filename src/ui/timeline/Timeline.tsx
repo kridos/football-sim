@@ -3,6 +3,7 @@ import type { PointerEvent as ReactPointerEvent } from 'react';
 import { SNAP_STEP_SECONDS, snapToStep } from '../../sim/timelineOps';
 import { clamp } from '../../sim/units';
 import { playbackClock } from '../../store/playbackClock';
+import { ownSide } from '../../types/play';
 import { usePlayStore } from '../../store/playStore';
 import { SegmentBlock } from './SegmentBlock';
 import { EVENT_COLORS } from './palette';
@@ -50,7 +51,9 @@ export function Timeline({ maxHeightClass = 'max-h-[40vh]' }: { maxHeightClass?:
 
   const duration = Math.max(play.duration, 0.1);
   const laneWidth = Math.max(duration * pxPerSec, 160);
-  const tracks = useMemo(() => [...play.offense, ...play.defense], [play.offense, play.defense]);
+  // A playbook page is about one team.
+  const ownOnly = usePlayStore((state) => state.screen === 'playbook');
+  const tracks = useMemo(() => (ownOnly ? play[ownSide(play)] : [...play.offense, ...play.defense]), [play, ownOnly]);
   const ticks = useMemo(() => buildTicks(duration, pxPerSec), [duration, pxPerSec]);
 
   // Latest zoom / duration for the animation loop, so the loop never restarts.
@@ -128,20 +131,20 @@ export function Timeline({ maxHeightClass = 'max-h-[40vh]' }: { maxHeightClass?:
     <div
       ref={scrollRef}
       aria-label="Play timeline"
-      className={`tl-scroll relative ${maxHeightClass} min-h-[128px] touch-none overflow-auto overscroll-contain rounded-lg border border-slate-800 bg-slate-950/70`}
+      className={`tl-scroll relative ${maxHeightClass} min-h-[128px] touch-none overflow-auto overscroll-contain rounded-lg border border-plum-800 bg-plum-950/70`}
     >
       <div className="relative select-none" style={{ width: TRACK_LABEL_WIDTH + laneWidth }}>
         {/* Time ruler */}
         <div
-          className="sticky top-0 z-40 flex border-b border-slate-800 bg-slate-900"
+          className="sticky top-0 z-40 flex border-b border-plum-800 bg-plum-900"
           style={{ height: RULER_HEIGHT }}
         >
           <div
-            className="sticky left-0 z-50 flex shrink-0 items-center gap-1.5 border-r border-slate-800 bg-slate-900 px-2.5 text-[9px] font-bold uppercase tracking-[0.18em] text-slate-500"
+            className="sticky left-0 z-50 flex shrink-0 items-center gap-1.5 border-r border-plum-800 bg-plum-900 px-2.5 text-xs font-bold text-plum-500"
             style={{ width: TRACK_LABEL_WIDTH }}
           >
             Time
-            <span className="ml-auto text-[9px] font-medium normal-case tracking-normal text-slate-500">
+            <span className="ml-auto text-xs font-medium normal-case tracking-normal text-plum-500">
               {snapEnabled ? `snap ${SNAP_STEP_SECONDS}s` : 'free'}
             </span>
           </div>
@@ -156,7 +159,7 @@ export function Timeline({ maxHeightClass = 'max-h-[40vh]' }: { maxHeightClass?:
                 key={tick.time}
                 aria-hidden="true"
                 className={`pointer-events-none absolute bottom-0 w-px ${
-                  tick.major ? 'h-2.5 bg-slate-500' : 'h-1.5 bg-slate-700'
+                  tick.major ? 'h-2.5 bg-plum-500' : 'h-1.5 bg-plum-700'
                 }`}
                 style={{ left: tick.time * pxPerSec }}
               />
@@ -167,7 +170,7 @@ export function Timeline({ maxHeightClass = 'max-h-[40vh]' }: { maxHeightClass?:
                 <span
                   key={`label-${tick.time}`}
                   aria-hidden="true"
-                  className="pointer-events-none absolute top-0.5 text-[9px] font-medium tabular-nums text-slate-400"
+                  className="pointer-events-none absolute top-0.5 text-xs font-medium tabular-nums text-plum-400"
                   style={{ left: tick.time * pxPerSec + 3 }}
                 >
                   {formatTick(tick.time)}
@@ -184,7 +187,7 @@ export function Timeline({ maxHeightClass = 'max-h-[40vh]' }: { maxHeightClass?:
             <div
               ref={headRef}
               aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 z-10 -ml-[1px] w-[2px] bg-emerald-300"
+              className="pointer-events-none absolute inset-y-0 z-10 -ml-[1px] w-[2px] bg-gold-300"
               style={{ left: 0 }}
             />
           </div>
@@ -217,7 +220,7 @@ export function Timeline({ maxHeightClass = 'max-h-[40vh]' }: { maxHeightClass?:
         <div
           ref={lineRef}
           aria-hidden="true"
-          className="pointer-events-none absolute z-20 -ml-[1px] w-[2px] bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.9)]"
+          className="pointer-events-none absolute z-20 -ml-[1px] w-[2px] bg-gold-400 shadow-[0_0_10px_rgba(52,211,153,0.9)]"
           style={{ left: TRACK_LABEL_WIDTH, top: 0, bottom: 0 }}
         />
 
@@ -225,26 +228,26 @@ export function Timeline({ maxHeightClass = 'max-h-[40vh]' }: { maxHeightClass?:
         {tracks.map((track) => (
           <div key={track.id} className="flex" style={{ height: ROW_HEIGHT }}>
             <div
-              className="sticky left-0 z-30 flex shrink-0 items-center gap-2 border-b border-r border-slate-800/80 bg-slate-950 px-2.5"
+              className="sticky left-0 z-30 flex shrink-0 items-center gap-2 border-b border-r border-plum-800/80 bg-plum-950 px-2.5"
               style={{ width: TRACK_LABEL_WIDTH }}
             >
               <span
                 className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-white/25"
                 style={{ backgroundColor: track.color }}
               />
-              <span className="w-8 shrink-0 text-[11px] font-semibold text-slate-100">{track.label}</span>
-              <span className="text-[10px] tabular-nums text-slate-500">{track.number ?? ''}</span>
+              <span className="w-8 shrink-0 text-[13px] font-semibold text-plum-100">{track.label}</span>
+              <span className="text-xs tabular-nums text-plum-500">{track.number ?? ''}</span>
               <span
-                className={`ml-auto text-[9px] font-semibold uppercase tracking-wider ${
-                  track.side === 'offense' ? 'text-emerald-500/70' : 'text-red-400/70'
+                className={`ml-auto text-xs font-semibold ${
+                  track.side === 'offense' ? 'text-gold-500/70' : 'text-red-400/70'
                 }`}
               >
                 {track.side === 'offense' ? 'OFF' : 'DEF'}
               </span>
             </div>
             <div
-              className={`relative shrink-0 cursor-col-resize border-b border-slate-800/50 ${
-                track.side === 'offense' ? 'bg-slate-900/40' : 'bg-slate-900/75'
+              className={`relative shrink-0 cursor-col-resize border-b border-plum-800/50 ${
+                track.side === 'offense' ? 'bg-plum-900/40' : 'bg-plum-900/75'
               }`}
               style={{
                 width: laneWidth,

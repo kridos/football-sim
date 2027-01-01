@@ -6,21 +6,16 @@ import { HUSKIES_GOLD_BRIGHT, HUSKIES_PURPLE } from '../data/teams';
 import { FootballMesh } from '../scene/Football';
 import { PlayerFigure } from '../scene/PlayerFigure';
 import { animatePlayer } from '../scene/playerRig';
+import { RoutePreview } from '../scene/RoutePreview';
 import { World } from '../scene/Scene';
 import { getBodyMaterial, getFabricMaterial } from '../scene/textures';
 import { applyEasing } from '../sim/easing';
 import { METERS_TO_YARDS } from '../sim/units';
 import { ballOnYard } from '../types/play';
-import { GAME, type GamePhase, type GameRoleId, type GameSim, type MoveInput } from './gameSim';
+import { GAME, type GamePhase, type GameRoleId, type GameSim, type GameSnapshot, type MoveInput } from './gameSim';
+import { KickSim } from './kickSim';
 
-export type CameraMode = 'first' | 'behind' | 'all22' | 'sideline';
-
-export const CAMERA_MODES: { id: CameraMode; label: string }[] = [
-  { id: 'first', label: 'First-person' },
-  { id: 'behind', label: 'Behind QB' },
-  { id: 'all22', label: 'All-22' },
-  { id: 'sideline', label: 'Sideline' },
-];
+type AnySim = GameSim | KickSim;
 
 const UP = new THREE.Vector3(0, 1, 0);
 const FORWARD_Z = new THREE.Vector3(0, 0, 1);
@@ -35,15 +30,21 @@ const _fromQuat = new THREE.Quaternion();
 const _dir = new THREE.Vector3();
 
 export interface GameSceneProps {
-  sim: GameSim;
-  cameraMode: CameraMode;
+  sim: AnySim;
   keysRef: RefObject<MoveInput>;
   /** Freeze the play while the mouse is not captured. */
   paused: boolean;
+  view: GameView;
 }
 
+export type GameView = 'first' | 'third';
+
+/** The camera is outside the helmet: you chose third person, or you are blocking. */
+const isBehind = (snap: GameSnapshot, view: GameView): boolean =>
+  snap.phase !== 'pre-snap' && (view === 'third' || snap.blocking);
+
 /** Advances the simulation once per rendered frame, before anything reads it. */
-function GameDriver({ sim, keysRef, paused }: Omit<GameSceneProps, 'cameraMode'>) {
+function GameDriver({ sim, keysRef, paused }: Omit<GameSceneProps, 'view'>) {
   useFrame((_, delta) => {
     if (paused) return;
     sim.step(Math.min(delta, 0.1), keysRef.current);
@@ -52,67 +53,73 @@ function GameDriver({ sim, keysRef, paused }: Omit<GameSceneProps, 'cameraMode'>
 }
 
 /**
- * Moves the camera every frame:
- *  - first-person: behind the QB (jersey backs) before the snap, then a short
- *    0.4 s move into the QB's eyes at about 1.9 m, looking where the mouse aims
- *  - behind / all22 / sideline: fixed styles for watching the play
+ * Behind the QB (jersey backs) before the snap, then a short 0.4 s move into the
+ * player's eyes at about 1.9 m, looking along the aim. While a teammate has the
+ * ball, the camera is behind your player instead, so you can see who to block.
+ * Third person keeps it over his shoulder all the time.
  */
-function CameraRig({ sim, cameraMode }: { sim: GameSim; cameraMode: CameraMode }) {
+function CameraRig({ sim, view }: { sim: AnySim; view: GameView }) {
   const camera = useThree((state) => state.camera) as THREE.PerspectiveCamera;
   const blend = useRef({ active: false, t: 0 });
-  const prev = useRef<{ phase: GamePhase; mode: CameraMode }>({ phase: 'pre-snap', mode: cameraMode });
+  const prev = useRef<{ phase: GamePhase; behind: boolean }>({ phase: 'pre-snap', behind: false });
 
   useFrame((_, delta) => {
     const snap = sim.getSnapshot();
     const ctrl = snap.players.find((p) => p.id === snap.controlledId);
     const qb = snap.players.find((p) => p.id === 'qb');
-    if (!ctrl || !qb) return;
+    if (!ctrl) return;
 
     const yaw = snap.aimYaw;
     const fx = Math.sin(yaw);
     const fz = Math.cos(yaw);
-    const ball = snap.ball;
-    const ballFlying = ball.state === 'air';
-    const focusX = ballFlying ? ball.x : ctrl.x;
-    const focusZ = ballFlying ? ball.z : ctrl.z;
     let fov = 72;
 
-    if (cameraMode === 'first' && snap.phase !== 'pre-snap') {
-      // The QB's eyes.
+    if (snap.blocking) {
+      // Behind and above the player you control.
+      _pos.set(ctrl.x - fx * 6, 3.6, ctrl.z - fz * 6);
+      _tgt.set(ctrl.x + fx * 6, 1 + Math.sin(snap.aimPitch) * 6, ctrl.z + fz * 6);
+      fov = 62;
+    } else if (isBehind(snap, view)) {
+      // Over the right shoulder, looking at the spot the aim points to, so the crosshair stays true.
+      const drop = Math.tan(snap.aimPitch);
+      const reach = Math.min(GAME.freeThrowMaxYds, Math.max(GAME.freeThrowMinYds, drop < -0.01 ? eyeY / -drop : 50));
+      _pos.set(ctrl.x - fx * 5 - fz * 0.9, 3, ctrl.z - fz * 5 + fx * 0.9);
+      _tgt.set(ctrl.x + fx * reach, Math.max(0, eyeY + drop * reach), ctrl.z + fz * reach);
+      fov = 62;
+    } else if (snap.phase !== 'pre-snap') {
+      // The player's eyes.
       _pos.set(ctrl.x + fx * 0.12, eyeY, ctrl.z + fz * 0.12);
       const cp = Math.cos(snap.aimPitch);
-      _tgt.set(_pos.x + Math.sin(yaw) * cp, _pos.y + Math.sin(snap.aimPitch), _pos.z + Math.cos(yaw) * cp);
-      fov = 72;
-    } else if (cameraMode === 'first') {
+      _tgt.set(_pos.x + fx * cp, _pos.y + Math.sin(snap.aimPitch), _pos.z + fz * cp);
+    } else if (snap.meter) {
+      // The kicker aims along the line the ball will take.
+      _pos.set(snap.ball.x - fx * 10, 3.1, snap.ball.z - fz * 10);
+      _tgt.set(snap.ball.x + fx * 20, 3 + Math.sin(snap.aimPitch + 0.05) * 20, snap.ball.z + fz * 20);
+      fov = 60;
+    } else if (!qb || sim.side === 'defense') {
+      // Kicks and defense: behind the player you control, looking where he aims.
+      _pos.set(ctrl.x - fx * 6.4, 3.1, ctrl.z - fz * 6.4);
+      _tgt.set(ctrl.x + fx * 14, 1.3 + Math.sin(snap.aimPitch + 0.05) * 20, ctrl.z + fz * 14);
+      fov = 60;
+    } else {
       // Behind the QB: you see the backs of the jerseys.
       _pos.set(qb.x, 3.1, qb.z - 6.4);
       _tgt.set(qb.x, 1.3, qb.z + 14);
       fov = 60;
-    } else if (cameraMode === 'behind') {
-      _pos.set(ctrl.x - fx * 6.6, 3.3, ctrl.z - fz * 6.6);
-      _tgt.set(ctrl.x + fx * 14, 1.1, ctrl.z + fz * 14);
-      fov = 56;
-    } else if (cameraMode === 'all22') {
-      _pos.set(focusX * 0.4, 27, focusZ - 21);
-      _tgt.set(focusX, 0, focusZ + 1.5);
-      fov = 45;
-    } else {
-      _pos.set(34, 6.5, focusZ - 1.0);
-      _tgt.set(focusX, 1.0, focusZ + 0.5);
-      fov = 40;
     }
 
     _mat.lookAt(_pos, _tgt, UP);
     _quat.setFromRotationMatrix(_mat);
 
-    // The snap starts the smooth camera move from the pre-snap view to the live view.
-    if (prev.current.phase === 'pre-snap' && snap.phase === 'live') {
+    // The snap, and a change between the two live views, start a smooth camera move.
+    const behind = isBehind(snap, view);
+    const { phase, behind: wasBehind } = prev.current;
+    if (phase !== 'pre-snap' ? wasBehind !== behind && snap.phase !== 'pre-snap' : snap.phase === 'live') {
       blend.current = { active: true, t: 0 };
       _fromPos.copy(camera.position);
       _fromQuat.copy(camera.quaternion);
     }
-    if (prev.current.mode !== cameraMode) blend.current.active = false;
-    prev.current = { phase: snap.phase, mode: cameraMode };
+    prev.current = { phase: snap.phase, behind };
 
     if (blend.current.active) {
       blend.current.t = Math.min(1, blend.current.t + delta / GAME.snapMoveSeconds);
@@ -133,23 +140,20 @@ function CameraRig({ sim, cameraMode }: { sim: GameSim; cameraMode: CameraMode }
 }
 
 /** All 22 players. Positions come from the sim; no React re-render per frame. */
-function GamePlayers({ sim, cameraMode }: { sim: GameSim; cameraMode: CameraMode }) {
+function GamePlayers({ sim, view }: { sim: AnySim; view: GameView }) {
   const tracks = useMemo(() => [...sim.play.offense, ...sim.play.defense], [sim]);
   const groups = useRef(new Map<string, THREE.Group>());
   const phases = useRef(new Map<string, number>());
-  const modeRef = useRef(cameraMode);
-  modeRef.current = cameraMode;
 
   useFrame((_, delta) => {
     const snap = sim.getSnapshot();
-    const firstPerson = modeRef.current === 'first';
     const dt = Math.min(delta, 0.1);
     for (const p of snap.players) {
       const g = groups.current.get(p.id);
       if (!g) continue;
       g.position.set(p.x, 0, p.z);
-      // After the snap the first-person camera is inside the controlled player's helmet.
-      g.visible = !(firstPerson && snap.phase !== 'pre-snap' && p.id === snap.controlledId);
+      // In first person the camera is inside the controlled player's helmet.
+      g.visible = !(snap.phase !== 'pre-snap' && !isBehind(snap, view) && p.id === snap.controlledId);
 
       animatePlayer(g, p, phases.current, dt, snap.time, snap.snapTime);
     }
@@ -172,11 +176,31 @@ function GamePlayers({ sim, cameraMode }: { sim: GameSim; cameraMode: CameraMode
   );
 }
 
+/** A ring on the grass: yellow under the defender you can block, green once you have him, white under the one to read or cover, or where to go. */
+function BlockMarker({ sim }: { sim: AnySim }) {
+  const ref = useRef<THREE.Mesh>(null);
+  useFrame(() => {
+    const mesh = ref.current;
+    if (!mesh) return;
+    const { blockId, blockLocked, option, players, phase, marker } = sim.getSnapshot();
+    const id = blockId ?? option?.key;
+    const foe = phase !== 'result' ? players.find((p) => p.id === id) ?? marker : null;
+    mesh.visible = !!foe;
+    if (!foe) return;
+    mesh.position.set(foe.x, 0.04, foe.z);
+    (mesh.material as THREE.MeshBasicMaterial).color.set(blockLocked ? '#34d399' : blockId ? '#fcd34d' : '#ffffff');
+  });
+  return (
+    <mesh ref={ref} rotation={[-Math.PI / 2, 0, 0]} visible={false}>
+      <ringGeometry args={[0.6, 0.78, 40]} />
+      <meshBasicMaterial transparent opacity={0.9} depthWrite={false} />
+    </mesh>
+  );
+}
+
 /** The football and its flight trail. */
-function GameBallView({ sim, cameraMode, role }: { sim: GameSim; cameraMode: CameraMode; role: GameRoleId }) {
+function GameBallView({ sim, role, view }: { sim: AnySim; role: GameRoleId; view: GameView }) {
   const ballRef = useRef<THREE.Group>(null);
-  const modeRef = useRef(cameraMode);
-  modeRef.current = cameraMode;
   const roleRef = useRef(role);
   roleRef.current = role;
 
@@ -205,7 +229,7 @@ function GameBallView({ sim, cameraMode, role }: { sim: GameSim; cameraMode: Cam
     if (group) {
       // In first-person the ball in the QB's hand is drawn by FirstPersonHands.
       const preSnap = snap.phase === 'pre-snap';
-      const hideInHand = modeRef.current === 'first' && roleRef.current === 'qb' && ball.state === 'held' && !preSnap;
+      const hideInHand = roleRef.current === 'qb' && snap.holderId === 'qb' && !isBehind(snap, view) && !preSnap;
       group.visible = !hideInHand;
       // Before the snap the ball is on the turf under the center.
       if (preSnap) group.position.set(0, 0.1, 0);
@@ -241,11 +265,9 @@ function GameBallView({ sim, cameraMode, role }: { sim: GameSim; cameraMode: Cam
 }
 
 /** The QB's arm and the football in the lower right of the first-person view. */
-function FirstPersonHands({ sim, cameraMode }: { sim: GameSim; cameraMode: CameraMode }) {
+function FirstPersonHands({ sim, view }: { sim: AnySim; view: GameView }) {
   const camera = useThree((state) => state.camera);
   const groupRef = useRef<THREE.Group>(null);
-  const modeRef = useRef(cameraMode);
-  modeRef.current = cameraMode;
   const sleeve = useMemo(() => getFabricMaterial(HUSKIES_PURPLE), []);
   const glove = useMemo(() => getBodyMaterial('#e9e6df', 0.7, 0), []);
   const skin = useMemo(() => getBodyMaterial('#8f5a35', 0.55, 0), []);
@@ -254,7 +276,7 @@ function FirstPersonHands({ sim, cameraMode }: { sim: GameSim; cameraMode: Camer
     const group = groupRef.current;
     if (!group) return;
     const snap = sim.getSnapshot();
-    const show = modeRef.current === 'first' && snap.role === 'qb' && snap.ball.state === 'held' && snap.phase === 'live';
+    const show = snap.role === 'qb' && snap.holderId === 'qb' && !isBehind(snap, view) && snap.phase === 'live';
     group.visible = show;
     if (!show) return;
     // Children are laid out in camera space: +X right, +Y up, -Z forward.
@@ -287,7 +309,7 @@ function FirstPersonHands({ sim, cameraMode }: { sim: GameSim; cameraMode: Camer
   );
 }
 
-export function GameScene({ sim, cameraMode, keysRef, paused }: GameSceneProps) {
+export function GameScene({ sim, keysRef, paused, view }: GameSceneProps) {
   return (
     <Canvas
       dpr={[1, 1.5]}
@@ -297,10 +319,15 @@ export function GameScene({ sim, cameraMode, keysRef, paused }: GameSceneProps) 
     >
       <World ballOn={ballOnYard(sim.play)} />
       <GameDriver sim={sim} keysRef={keysRef} paused={paused} />
-      <CameraRig sim={sim} cameraMode={cameraMode} />
-      <GamePlayers sim={sim} cameraMode={cameraMode} />
-      <GameBallView sim={sim} cameraMode={cameraMode} role={sim.role} />
-      <FirstPersonHands sim={sim} cameraMode={cameraMode} />
+      <CameraRig sim={sim} view={view} />
+      <GamePlayers sim={sim} view={view} />
+      {/* Defenders do not get to see where the routes go. */}
+      {sim.side === 'defense' || sim instanceof KickSim ? null : (
+        <RoutePreview play={sim.play} getTime={() => sim.getSnapshot().time} receiversOnly />
+      )}
+      <BlockMarker sim={sim} />
+      <GameBallView sim={sim} role={sim.role} view={view} />
+      <FirstPersonHands sim={sim} view={view} />
     </Canvas>
   );
 }

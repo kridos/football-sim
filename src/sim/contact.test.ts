@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { LEARN_CARDS } from '../data/learn';
 import { validatePlay } from '../data/playIO';
 import { SPECIAL_PLAYS } from '../data/specialTeams';
-import { buildStarterPlay } from '../data/starterPlays';
-import { playUnit } from '../types/play';
-import { BLOCK_DISTANCE, evaluateWithContact } from './contact';
+import { redrawManTracks } from '../data/manCoverages';
+import { STARTER_COVERAGES, buildStarterPlay } from '../data/starterPlays';
+import { playUnit, type PlayDocument } from '../types/play';
+import { BLOCK_DISTANCE, evaluateWithContact, playBallPlan } from './contact';
 import { evaluatePlayAtTime } from './evaluate';
 import { playBallAt } from './playBall';
 import { FIELD } from './units';
@@ -114,4 +115,68 @@ describe('special teams and learn cards', () => {
     expect(validatePlay({ ...flood, unit: 'bench' }).ok).toBe(false);
     expect(validatePlay({ ...flood, ballOn: 140 }).ok).toBe(false);
   });
+});
+
+describe('defense and blocking', () => {
+  const RUNS = ['inside-zone', 'power', 'jet-sweep', 'speed-option'] as const;
+  const dist = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
+  const at = (play: PlayDocument, t: number) => new Map(evaluateWithContact(play, t).players.map((p) => [p.id, p]));
+
+  it('keeps man defenders with their receiver, also after his route is changed', () => {
+    const play = buildStarterPlay('smash', 'Cover 1');
+    // WR1 now runs a deep in-route, but the defense is still the one drawn for his hitch.
+    const edited = {
+      ...play,
+      offense: play.offense.map((t) =>
+        t.id === 'wr1'
+          ? { ...t, segments: [{ ...t.segments[0], endTime: 3.4, waypoints: [[20, 11]] as [number, number][] }, { ...t.segments[1], startTime: 3.4, endTime: 5, waypoints: [[8, 12]] as [number, number][] }] }
+          : t,
+      ),
+    };
+    for (const t of [3.5, 3.9]) {
+      const p = at(edited, t);
+      expect(dist(p.get('cb1')!, p.get('wr1')!), `at ${t}`).toBeLessThan(3);
+    }
+    const redrawn = redrawManTracks(edited).defense.find((t) => t.id === 'cb1')!;
+    expect(redrawn.segments.at(-1)!.waypoints.at(-1)![0]).toBeLessThan(9);
+  });
+
+  it('blocks the line and tackles the runner on every run, against every coverage', () => {
+    for (const concept of RUNS) {
+      for (const coverage of STARTER_COVERAGES) {
+        const play = buildStarterPlay(concept, coverage);
+        const name = `${concept} ${coverage}`;
+        const early = at(play, 2.5);
+        const engaged = ['lt', 'lg', 'c', 'rg', 'rt', 'te'].filter((id) => early.get(id)!.engagedWith);
+        expect(engaged.length, name).toBeGreaterThanOrEqual(3);
+        const end = [...at(play, play.duration).values()].filter((p) => p.down);
+        expect(end.map((p) => p.side).sort(), name).toEqual(['defense', 'offense']);
+        expect(end.find((p) => p.side === 'offense')!.id, name).toBe(playBallPlan(play).run?.to ?? 'qb');
+      }
+    }
+  });
+
+  it('sends the defense to whoever catches the ball', () => {
+    for (const concept of ['smash', 'stick', 'four-verticals', 'hb-screen'] as const) {
+      const play = buildStarterPlay(concept, 'Cover 3');
+      const { pass } = playBallPlan(play);
+      const t = pass!.end + 0.8;
+      const live = at(play, t);
+      const ball = live.get(pass!.target)!;
+      const average = (players: Iterable<{ side: string; x: number; z: number }>) => {
+        const gaps = [...players].filter((d) => d.side === 'defense').map((d) => dist(d, ball));
+        return gaps.reduce((sum, gap) => sum + gap, 0) / gaps.length;
+      };
+      // Closer to the ball than the drops drawn for them would leave them.
+      expect(average(live.values()), concept).toBeLessThan(average(evaluatePlayAtTime(play, t).players) - 1);
+    }
+  });
+});
+
+it('receivers stop their routes and block once a teammate has the ball', () => {
+  const play = buildStarterPlay('inside-zone', 'Cover 1');
+  const at = (t: number) => evaluateWithContact(play, t).players;
+  const busy = Math.max(...[2.8, 3.1, 3.4, 3.7].map((t) => at(t).filter((p) => p.side === 'offense' && p.engagedWith).length));
+  // The five linemen and the tight end, plus somebody else.
+  expect(busy).toBeGreaterThanOrEqual(7);
 });

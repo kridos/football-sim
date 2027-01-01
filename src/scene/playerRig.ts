@@ -175,6 +175,15 @@ export function animatePlayer(
   group.userData.block = next;
   if (next > 0.01) blendStance(rig, BLOCK, next, next * 0.6);
 
+  // Fall forward when tackled.
+  const fall = (group.userData.fall as number | undefined) ?? 0;
+  const fell = fall + ((player.down ? 1 : 0) - fall) * Math.min(1, dt * 7);
+  group.userData.fall = fell;
+  if (fell > 0.01) {
+    rig.body.rotation.x += (1.5 - rig.body.rotation.x) * fell;
+    rig.body.position.y += (0.2 - rig.body.position.y) * fell;
+  }
+
   // Bend at the hips, waist and chest instead of folding at the waist. The legs stay where they were.
   const { x, y } = rig.torso.rotation;
   rig.pelvis.rotation.x = x * 0.4;

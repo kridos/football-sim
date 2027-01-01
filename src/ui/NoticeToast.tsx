@@ -20,7 +20,7 @@ export function NoticeToast() {
       className={`pointer-events-none absolute left-1/2 top-3 z-30 max-w-[calc(100%-1.5rem)] -translate-x-1/2 rounded-lg px-3 py-1.5 text-xs font-medium shadow-xl ring-1 backdrop-blur ${
         notice.kind === 'error'
           ? 'bg-red-950/90 text-red-200 ring-red-500/40'
-          : 'bg-emerald-950/90 text-emerald-200 ring-emerald-500/40'
+          : 'bg-gold-950/90 text-gold-200 ring-gold-500/40'
       }`}
     >
       {notice.text}

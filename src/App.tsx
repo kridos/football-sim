@@ -1,12 +1,12 @@
 import { useEffect } from 'react';
 import { savePlayToStorage } from './data/playIO';
-import { HUSKIES_GOLD, HUSKIES_GOLD_BRIGHT, HUSKIES_PURPLE } from './data/teams';
 import { GameMode } from './game/GameMode';
 import { LearnScreen } from './learn/LearnScreen';
 import { PlaybookScreen } from './playbook/PlaybookScreen';
 import { Scene } from './scene/Scene';
 import { playbackClock } from './store/playbackClock';
 import { usePlayStore, type AppScreen } from './store/playStore';
+import { PRIMARY } from './ui/controls';
 import { EditBar } from './ui/EditBar';
 import { LibraryPanel } from './ui/LibraryPanel';
 import { NoticeToast } from './ui/NoticeToast';
@@ -14,10 +14,9 @@ import { PlayToolbar } from './ui/PlayToolbar';
 import { TimelineDrawer } from './ui/TimelineDrawer';
 
 const SCREENS: { id: AppScreen; label: string; title: string }[] = [
-  { id: 'studio', label: 'Studio', title: '3D studio editor with route handles on the field' },
-  { id: 'playbook', label: 'Playbook', title: '2D dot diagram editor, playbook list and printable pages' },
-  { id: 'learn', label: 'Learn', title: 'See what each type of play is and when teams use it' },
-  { id: 'game', label: 'Play', title: 'Interactive practice: drop back, aim and throw, or run a route and catch' },
+  { id: 'studio', label: 'Studio', title: 'Watch the play in 3D and move the routes' },
+  { id: 'playbook', label: 'Playbook', title: 'Your saved plays, drawn from above and ready to print' },
+  { id: 'learn', label: 'Play guide', title: 'What each play is, what it beats and what goes with it' },
 ];
 
 export default function App() {
@@ -79,28 +78,10 @@ export default function App() {
   if (screen === 'game') return <GameMode />;
 
   return (
-    <div className="flex h-full w-full flex-col overflow-hidden bg-slate-950 text-slate-100">
-      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-slate-800/80 bg-slate-950/90 px-4 py-2.5">
-        <div className="flex items-center gap-3">
-          <div
-            className="grid h-8 w-8 place-items-center rounded-md text-xs font-black tracking-tight text-white ring-1 ring-white/20"
-            style={{ backgroundColor: HUSKIES_PURPLE }}
-          >
-            GS
-          </div>
-          <div className="leading-tight">
-            <div className="text-[10px] font-semibold uppercase tracking-[0.22em] text-emerald-400/90">
-              Gridiron Studio
-            </div>
-            <h1 className="text-sm font-semibold text-slate-100">{play.name}</h1>
-          </div>
-        </div>
-
-        {/* Screen switch */}
-        <nav
-          aria-label="Screens"
-          className="flex items-center rounded-lg bg-slate-900 p-0.5 ring-1 ring-white/10"
-        >
+    <div className="flex h-full w-full flex-col overflow-hidden bg-plum-950 text-plum-100">
+      <header className="flex items-center gap-2 px-4 py-2">
+        <div className="mr-4 hidden whitespace-nowrap font-display text-xl font-bold text-white sm:block">Gridiron Studio</div>
+        <nav aria-label="Screens" className="flex min-w-0 items-center gap-1">
           {SCREENS.map((item) => (
             <button
               key={item.id}
@@ -108,62 +89,39 @@ export default function App() {
               onClick={() => setScreen(item.id)}
               aria-current={screen === item.id ? 'page' : undefined}
               title={item.title}
-              className={`rounded-md px-3 py-1 text-[11px] font-semibold transition ${
-                screen === item.id ? 'bg-emerald-400 text-slate-950 shadow' : 'text-slate-400 hover:text-slate-200'
+              className={`h-10 whitespace-nowrap rounded-md px-3 text-[15px] font-semibold transition-colors ${
+                screen === item.id ? 'bg-plum-50 text-plum-950' : 'text-plum-200 hover:bg-plum-800 hover:text-white'
               }`}
             >
               {item.label}
             </button>
           ))}
         </nav>
-
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium">
-            <span className="rounded-full bg-emerald-400/10 px-2.5 py-1 text-emerald-300 ring-1 ring-emerald-400/30">
-              {play.coverageTag}
-            </span>
-            <span className="rounded-full bg-slate-900 px-2.5 py-1 text-slate-300 ring-1 ring-white/10">
-              Snap {play.snapTime.toFixed(2)}s
-            </span>
-            <span className="rounded-full bg-slate-900 px-2.5 py-1 text-slate-300 ring-1 ring-white/10">
-              {play.offense.length}v{play.defense.length}
-            </span>
-            <span className="hidden items-center gap-1.5 rounded-full bg-slate-900 px-2.5 py-1 text-slate-300 ring-1 ring-white/10 md:inline-flex">
-              <span
-                className="h-2 w-2 rounded-full"
-                style={{ backgroundColor: HUSKIES_PURPLE, boxShadow: `0 0 0 1px ${HUSKIES_GOLD_BRIGHT}` }}
-              />{' '}
-              Huskies
-              <span className="ml-1.5 h-2 w-2 rounded-full" style={{ backgroundColor: HUSKIES_GOLD }} /> Defense
-            </span>
-            <span
-              title="Changes save to this browser automatically"
-              className="hidden items-center gap-1.5 rounded-full bg-slate-900 px-2.5 py-1 text-slate-400 ring-1 ring-white/10 lg:inline-flex"
-            >
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> Auto-save
-            </span>
-          </div>
-          <PlayToolbar />
-        </div>
+        {screen !== 'learn' ? (
+          <button type="button" onClick={() => setScreen('game')} className={`${PRIMARY} ml-auto`}>
+            Play it
+          </button>
+        ) : null}
       </header>
+      {screen === 'learn' ? null : <PlayToolbar />}
 
       <main className="relative min-h-0 flex-1">
         {screen === 'studio' ? (
           <>
             <Scene />
-            {libraryOpen ? <LibraryPanel /> : null}
             {editMode ? <EditBar /> : null}
-            <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-slate-950/70 px-3 py-1 text-[11px] text-slate-300 ring-1 ring-white/10 backdrop-blur">
-              {editMode
-                ? 'Drag a ring to move a waypoint · Drag turf to orbit · Scroll to zoom'
-                : 'Drag to orbit · Scroll to zoom · Right-drag to pan'}
-            </div>
+            {libraryOpen ? null : (
+              <div className="pointer-events-none absolute bottom-3 left-1/2 hidden -translate-x-1/2 whitespace-nowrap rounded bg-plum-950/80 px-3 py-1.5 text-[13px] text-plum-100 sm:block">
+                {editMode ? 'Drag a ring to move a route. Drag the grass to look around.' : 'Drag to look around. Scroll to zoom.'}
+              </div>
+            )}
           </>
         ) : screen === 'learn' ? (
           <LearnScreen />
         ) : (
           <PlaybookScreen />
         )}
+        {libraryOpen ? <LibraryPanel /> : null}
         <NoticeToast />
       </main>
 

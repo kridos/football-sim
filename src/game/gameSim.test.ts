@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { SAMPLE_PLAY } from '../data/samplePlay';
+import { playReads } from '../data/reads';
+import { buildStarterPlay } from '../data/starterPlays';
 import { PLAY_SCHEMA_VERSION, type PlayDocument, type PlayerTrack, type Vec2 } from '../types/play';
 import {
   GAME,
   GameSim,
   NO_MOVE,
+  defaultRole,
   feedbackRows,
   getAvailableRoles,
   type GameRoleId,
@@ -302,15 +305,18 @@ describe('throwing and catching (QB role)', () => {
     expect(result.releaseTime).toBeCloseTo(3.4, 1);
     expect(result.timingGrade).toBe('on-time');
     expect(result.timingDelta).toBeCloseTo(0.2, 1);
-    expect(result.yardsGained).toBe(8);
+    // Caught 8 yards downfield, then he runs until somebody tackles him.
+    expect(result.yardsGained - result.yardsAfterCatch!).toBe(8);
+    expect(result.yardsAfterCatch).toBeGreaterThan(3);
+    expect(result.defenderLabel).not.toBeNull();
     expect(result.separationYds).toBeGreaterThan(5);
     expect(result.leadMissYds).not.toBeNull();
     expect(result.leadMissYds!).toBeLessThan(0.3);
-    expect(result.title).toBe('Complete — 8 yd gain');
+    expect(result.title).toBe(`Complete — ${result.yardsGained} yd gain`);
 
-    // The ball is frozen where the catch happened.
+    // Everything is frozen where the tackle happened.
     const frozen = sim.getSnapshot();
-    expect(frozen.ball.state).toBe('dead');
+    expect(frozen.holderId).toBe('wr1');
     const after = JSON.stringify(frozen.players);
     sim.step(1 / 60, NO_MOVE);
     expect(JSON.stringify(sim.getSnapshot().players)).toBe(after);
@@ -325,7 +331,9 @@ describe('throwing and catching (QB role)', () => {
     expect(early.getSnapshot().result!.timingGrade).toBe('early');
     expect(early.getSnapshot().result!.kind).toBe('complete');
 
-    const late = makeSim(testPlay());
+    // Nobody rushes, or he would be sacked before a throw this late.
+    const deep = track('de1', 'DE1', 'defense', 91, [3, 30], [{ type: 'zone', start: 2, end: 6, at: [[3, 31]] }]);
+    const late = makeSim(testPlay({ cb2: deep }));
     advanceUntil(late, () => late.getSnapshot().time >= 4.8 - 1e-9);
     aimAt(late, 'wr1');
     late.press();
@@ -514,7 +522,7 @@ describe('feedbackRows', () => {
     sim.press();
     advanceUntil(sim, () => sim.getSnapshot().phase === 'result');
     const rows = feedbackRows(sim.getSnapshot().result!, 'qb');
-    expect(rows.map((r) => r.label)).toEqual(['Throw timing', 'Separation', 'Lead accuracy']);
+    expect(rows.map((r) => r.label)).toEqual(['Throw timing', 'Separation', 'Lead accuracy', 'After the catch', 'Tackled by']);
     expect(rows[0].grade).toBe('good');
     expect(rows[0].value).toContain('On time');
     expect(rows[0].value).toContain('+0.2');
@@ -544,5 +552,222 @@ describe('feedbackRows', () => {
     expect(rows[0].label).toBe('Catch timing');
     expect(rows[0].grade).toBe('good');
     expect(rows[0].value).toContain('pressed');
+  });
+});
+
+describe('auto aim', () => {
+  const start = () => {
+    const sim = new GameSim({ play: SAMPLE_PLAY, role: 'qb', control: 'auto', aimMode: 'auto' });
+    for (let i = 0; i < 45 * 3 && sim.getSnapshot().time < 2.6; i += 1) sim.step(1 / 30);
+    return sim;
+  };
+  /** Angle between the view and a receiver. */
+  const off = (sim: GameSim, id: string) => {
+    const snap = sim.getSnapshot();
+    const qb = snap.players.find((p) => p.id === 'qb')!;
+    const p = snap.players.find((q) => q.id === id)!;
+    return Math.abs(Math.atan2(p.x - qb.x, p.z - qb.z) - snap.aimYaw);
+  };
+
+  it('looks at the first read, ignores the mouse, and still waits for the click', () => {
+    const sim = start();
+    expect(sim.getSnapshot().targetId).toBe('wr3');
+    expect(off(sim, 'wr3')).toBeLessThan(0.15);
+    const yaw = sim.getSnapshot().aimYaw;
+    sim.aim(500, 0);
+    expect(sim.getSnapshot().aimYaw).toBe(yaw);
+    expect(sim.getSnapshot().ball.state).toBe('held');
+    sim.press();
+    expect(sim.getSnapshot().ball.state).toBe('air');
+  });
+
+  it('never leaves the primary receiver, covered or not', () => {
+    for (const coverage of ['Cover 1', 'Cover 2', 'Cover 3'] as const) {
+      const play = buildStarterPlay('mesh', coverage);
+      const sim = new GameSim({ play, role: 'qb', control: 'auto', aimMode: 'auto' });
+      advanceUntil(sim, () => sim.getSnapshot().phase === 'live', 5, 1 / 60);
+      const seen = new Set<string | null>();
+      while (sim.getSnapshot().phase === 'live' && sim.getSnapshot().time < 5.5) {
+        sim.step(1 / 60);
+        seen.add(sim.getSnapshot().targetId);
+      }
+      expect([...seen], coverage).toEqual([playReads(play)[0]]);
+    }
+  });
+
+  it('turns to the read picked with a number key and stays there', () => {
+    const sim = start();
+    sim.pickRead(3); // WR2, on the other side of the field
+    for (let i = 0; i < 24; i += 1) sim.step(1 / 30);
+    expect(sim.getSnapshot().targetId).toBe('wr2');
+    expect(off(sim, 'wr2')).toBeLessThan(0.15);
+  });
+});
+
+describe('run plays and reacting defenders', () => {
+  const RUNS = [['inside-zone', 'rb'], ['power', 'rb'], ['jet-sweep', 'wr2']] as const;
+
+  it.each(RUNS)('%s: you start as the runner, get the ball and are tackled', (concept, runner) => {
+    const play = buildStarterPlay(concept, 'Cover 3');
+    expect(defaultRole(play)).toBe(runner);
+    const sim = makeSim(play, runner);
+    expect(sim.getSnapshot().holderId).toBe('qb');
+    expect(advanceUntil(sim, () => sim.getSnapshot().holderId === runner, 5, 1 / 60)).toBe(true);
+    advance(sim, 0.5, NO_MOVE, 1 / 60);
+    const { ball } = sim.getSnapshot();
+    const me = player(sim, runner);
+    expect(Math.hypot(ball.x - me.x, ball.z - me.z)).toBeLessThan(0.6);
+    sim.press(); // nothing to throw
+    expect(sim.getSnapshot().ball.state).toBe('held');
+    advanceUntil(sim, () => sim.getSnapshot().phase === 'result', 15, 1 / 60);
+    const result = sim.getSnapshot().result!;
+    expect(result.kind).toBe('run');
+    expect(result.yardsGained).toBeGreaterThan(0);
+    expect(result.defenderLabel).not.toBeNull();
+    expect(feedbackRows(result, runner)[1].value).toBe(`${result.yardsGained} yd`);
+  });
+
+  it('a man defender follows you when you leave the drawn route', () => {
+    const sim = makeSim(buildStarterPlay('smash', 'Cover 1'), 'wr1', 'wasd');
+    advanceUntil(sim, () => sim.getSnapshot().phase === 'live', 5, 1 / 60);
+    // WR1's route goes straight ahead. Run across the field instead (right is -X).
+    advance(sim, 1.7, { forward: false, back: false, left: false, right: true }, 1 / 60);
+    const me = player(sim, 'wr1');
+    expect(me.x).toBeLessThan(10);
+    expect(Math.abs(player(sim, 'cb1').x - me.x)).toBeLessThan(3);
+  });
+
+  it('a blocked pocket gives time, and an unblocked rusher sacks a quarterback who waits', () => {
+    const sim = makeSim(buildStarterPlay('smash', 'Cover 3'));
+    advanceUntil(sim, () => sim.getSnapshot().time >= 4.2 || sim.getSnapshot().phase === 'result', 6, 1 / 60);
+    expect(sim.getSnapshot().phase).toBe('live');
+    const alone = makeSim(testPlay());
+    advanceUntil(alone, () => alone.getSnapshot().phase === 'result', 8, 1 / 60);
+    expect(alone.getSnapshot().result!.defenderLabel).toBe('DE1');
+  });
+});
+
+describe('blocking for a teammate', () => {
+  /** The tight end on a run, right when a defender comes into reach. */
+  const meetDefender = () => {
+    const sim = makeSim(buildStarterPlay('jet-sweep', 'Cover 3'), 'te');
+    expect(advanceUntil(sim, () => sim.getSnapshot().blockId !== null, 6, 1 / 60)).toBe(true);
+    return sim;
+  };
+
+  it('shows you from behind on a run you do not carry, but not when you carry it', () => {
+    const play = buildStarterPlay('inside-zone', 'Cover 3');
+    for (const [role, blocking] of [['wr1', true], ['te', true], ['qb', true], ['rb', false]] as const) {
+      const sim = makeSim(play, role);
+      expect(sim.getSnapshot().blocking, role).toBe(false); // before the snap
+      advanceUntil(sim, () => sim.getSnapshot().time > 2.1, 5, 1 / 60);
+      expect(sim.getSnapshot().blocking, role).toBe(blocking);
+    }
+  });
+
+  it('a click locks you onto the defender, and he cannot get away while you hold him', () => {
+    const sim = meetDefender();
+    const foe = sim.getSnapshot().blockId!;
+    sim.press();
+    advance(sim, 0.4, NO_MOVE, 1 / 60);
+    for (let i = 0; i < 40 && sim.getSnapshot().phase === 'live'; i += 1) {
+      sim.step(1 / 60);
+      if (sim.getSnapshot().phase !== 'live') break; // tackled
+      const me = player(sim, 'te');
+      const him = player(sim, foe);
+      expect(sim.getSnapshot().blockLocked).toBe(true);
+      expect(me.engagedWith).toBe(foe);
+      expect(Math.hypot(me.x - him.x, me.z - him.z)).toBeLessThan(1.7);
+    }
+  });
+
+  it('W drives him back', () => {
+    const push = (move: typeof NO_MOVE) => {
+      const sim = meetDefender();
+      const foe = sim.getSnapshot().blockId!;
+      sim.press();
+      advance(sim, 0.4, NO_MOVE, 1 / 60);
+      const from = player(sim, foe).z;
+      advance(sim, 0.8, move, 1 / 60);
+      return player(sim, foe).z - from;
+    };
+    expect(push({ ...NO_MOVE, forward: true })).toBeGreaterThan(push(NO_MOVE) + 0.8);
+  });
+
+  it('after the catch the quarterback can move and the others block for the receiver', () => {
+    const sim = makeSim(buildStarterPlay('bootleg', 'Cover 3'));
+    advanceUntil(sim, () => sim.getSnapshot().time >= 3.6, 6, 1 / 60);
+    const target = 'te';
+    aimAt(sim, target);
+    sim.press();
+    advanceUntil(sim, () => sim.getSnapshot().blocking || sim.getSnapshot().phase === 'result', 6, 1 / 60);
+    expect(sim.getSnapshot().phase).toBe('live');
+    expect(sim.getSnapshot().holderId).toBe(target);
+    const from = player(sim, 'qb');
+    let helpers = 0;
+    for (let i = 0; i < 60 && sim.getSnapshot().phase === 'live'; i += 1) {
+      sim.step(1 / 60, { ...NO_MOVE, right: true });
+      helpers = Math.max(helpers, sim.getSnapshot().players.filter((p) => p.side === 'offense' && p.engagedWith).length);
+    }
+    expect(player(sim, 'qb').x).toBeLessThan(from.x - 3);
+    expect(helpers).toBeGreaterThan(0);
+  });
+});
+
+describe('option plays', () => {
+  const start = (concept: 'glance-rpo' | 'speed-option', attacks: boolean, role: GameRoleId = 'qb') =>
+    new GameSim({ play: buildStarterPlay(concept, 'Cover 3'), role, control: 'auto', aimMode: 'auto', attacks });
+  const finish = (sim: GameSim) => {
+    expect(advanceUntil(sim, () => sim.getSnapshot().phase === 'result', 20, 1 / 60)).toBe(true);
+    return sim.getSnapshot().result!;
+  };
+
+  it('starts you as the quarterback, who makes the choice', () => {
+    expect(defaultRole(buildStarterPlay('glance-rpo', 'Cover 3'))).toBe('qb');
+    expect(defaultRole(buildStarterPlay('speed-option', 'Cover 3'))).toBe('qb');
+    expect(start('glance-rpo', true).getSnapshot().option).toMatchObject({ kind: 'rpo', armed: false });
+    expect(makeSim(buildStarterPlay('inside-zone', 'Cover 3')).getSnapshot().option).toBeNull();
+  });
+
+  it('RPO: hand it off, or keep it and throw', () => {
+    for (const attacks of [true, false]) {
+      const give = start('glance-rpo', attacks);
+      advanceUntil(give, () => give.getSnapshot().phase === 'live', 5, 1 / 60);
+      give.give();
+      expect(give.getSnapshot().option!.armed).toBe(true);
+      const run = finish(give);
+      expect([run.kind, run.receiverLabel]).toEqual(['run', 'RB']);
+      expect(run.read!.right).toBe(!attacks);
+
+      const pass = start('glance-rpo', attacks);
+      advanceUntil(pass, () => pass.getSnapshot().time >= 3, 5, 1 / 60);
+      expect(pass.getSnapshot().holderId).toBe('qb');
+      pass.press();
+      expect(pass.getSnapshot().ball.state).toBe('air');
+      expect(finish(pass).read!.right).toBe(attacks);
+    }
+  });
+
+  it('speed option: pitch it, or keep it and run', () => {
+    for (const attacks of [true, false]) {
+      const pitch = start('speed-option', attacks);
+      advanceUntil(pitch, () => pitch.getSnapshot().time >= 2.7, 5, 1 / 60);
+      pitch.give();
+      const a = finish(pitch);
+      expect([a.kind, a.receiverLabel, a.read!.right]).toEqual(['run', 'RB', attacks]);
+      const b = finish(start('speed-option', attacks));
+      expect([b.receiverLabel, b.read!.right]).toEqual(['QB', !attacks]);
+    }
+  });
+
+  it('the simulated quarterback makes the right read', () => {
+    for (const concept of ['glance-rpo', 'speed-option'] as const) {
+      for (const attacks of [true, false]) {
+        const sim = start(concept, attacks, 'rb');
+        advanceUntil(sim, () => sim.getSnapshot().holderId !== 'qb' || sim.getSnapshot().phase === 'result', 4, 1 / 60);
+        const gave = sim.getSnapshot().holderId === 'rb';
+        expect(gave, `${concept} ${attacks}`).toBe(concept === 'glance-rpo' ? !attacks : attacks);
+      }
+    }
   });
 });

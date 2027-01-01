@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { ownSide } from '../types/play';
 import { usePlayStore, usePlaybackTime } from '../store/playStore';
 import { PlaybookPanel } from '../ui/PlaybookPanel';
 import { PlayDiagramSvg } from './PlayDiagramSvg';
@@ -18,8 +19,10 @@ export function PlaybookScreen() {
   const updateWaypoint = usePlayStore((state) => state.updateWaypoint);
   const time = usePlaybackTime();
 
-  const tracks = [...play.offense, ...play.defense];
-  const fallbackId = play.offense.find((t) => t.id === 'qb')?.id ?? play.offense[0]?.id ?? tracks[0]?.id ?? null;
+  // A playbook page is about one team, so the other one is not on it.
+  const side = ownSide(play);
+  const tracks = play[side];
+  const fallbackId = tracks.find((t) => t.id === 'qb')?.id ?? tracks[0]?.id ?? null;
   const selectedPlayerId =
     editingPlayerId && tracks.some((t) => t.id === editingPlayerId) ? editingPlayerId : fallbackId;
 
@@ -29,13 +32,14 @@ export function PlaybookScreen() {
   }, [selectedPlayerId, editingPlayerId, setEditingPlayer]);
 
   return (
-    <div className="flex h-full min-h-0 bg-slate-950">
+    <div className="flex h-full min-h-0 bg-plum-950">
       <PlaybookPanel />
 
       <div className="relative flex min-w-0 flex-1 flex-col p-3">
         <div className="flex min-h-0 flex-1 items-center justify-center">
           <PlayDiagramSvg
             play={play}
+            side={side}
             interactive
             selectedPlayerId={selectedPlayerId}
             selectedSegment={selectedSegment}
@@ -47,8 +51,8 @@ export function PlaybookScreen() {
             className="h-full w-full"
           />
         </div>
-        <div className="pointer-events-none mt-2 text-center text-[11px] text-slate-400">
-          Click a player dot to select it · Drag a ring to move a waypoint · Click a route to highlight it in the timeline
+        <div className="pointer-events-none mt-2 text-center text-[13px] text-plum-400">
+          Click a player to select them, then drag a ring to change the route.
         </div>
       </div>
     </div>

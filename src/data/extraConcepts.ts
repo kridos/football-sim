@@ -30,6 +30,7 @@ export interface ExtraConcept {
   name: string;
   summary: string;
   category: PlayCategory;
+  reads: string[];
   events: () => TimelineEvent[];
   offense: () => PlayerTrack[];
 }
@@ -269,8 +270,8 @@ function insideZoneOffense(): PlayerTrack[] {
   return [
     ...insideZoneLine(5.4),
     makeTrack('qb', 'QB', 'offense', 12, [0, -2.5], [
-      { type: 'dropback', start: 2.0, end: 2.6, at: [[-0.3, -3.6]], easing: 'easeOut', smooth: false },
-      { type: 'dropback', start: 2.6, end: 3.1, at: [[-0.1, -3.9]], easing: 'easeInOut', smooth: false },
+      { type: 'dropback', start: 2.0, end: 2.4, at: [[-1.7, -3.2]], easing: 'easeOut', smooth: false },
+      { type: 'dropback', start: 2.4, end: 3.1, at: [[-0.6, -3.9]], easing: 'easeInOut', smooth: false },
       { type: 'dropback', start: 3.1, end: 4.4, at: [[1.6, -4.6], [3.2, -4.4]], easing: 'easeInOut' },
       { type: 'dropback', start: 4.4, end: 5.6, at: [[4.0, -4.2]], easing: 'easeOut' },
     ]),
@@ -325,8 +326,8 @@ function powerOffense(): PlayerTrack[] {
       { type: 'block', start: 3.0, end: 4.6, at: [[-3.2, 1.8]], easing: 'easeOut' },
     ]),
     makeTrack('qb', 'QB', 'offense', 12, [0, -2.5], [
-      { type: 'dropback', start: 2.0, end: 2.6, at: [[0.4, -3.6]], easing: 'easeOut', smooth: false },
-      { type: 'dropback', start: 2.6, end: 3.0, at: [[0.6, -3.8]], easing: 'easeInOut', smooth: false },
+      { type: 'dropback', start: 2.0, end: 2.6, at: [[-1.9, -3.0]], easing: 'easeOut', smooth: false },
+      { type: 'dropback', start: 2.6, end: 3.0, at: [[-1.0, -3.8]], easing: 'easeInOut', smooth: false },
       { type: 'dropback', start: 3.0, end: 4.4, at: [[0.2, -4.0]], easing: 'easeInOut', smooth: false },
       { type: 'dropback', start: 4.4, end: 5.5, at: [[-1.4, -4.2]], easing: 'easeOut', smooth: false },
     ]),
@@ -471,8 +472,8 @@ function bootlegOffense(): PlayerTrack[] {
     ]),
     // WR2: deep over from the backside.
     makeTrack('wr2', 'WR2', 'offense', 11, [-20.0, -0.8], [
-      { type: 'stem', start: 2.0, end: 3.2, at: [[-20.3, 10.0], [-20.4, 16.0]], easing: 'linear' },
-      { type: 'break', start: 3.2, end: 4.8, at: [[-18.0, 22.0], [-14.0, 27.0]], easing: 'linear' },
+      { type: 'stem', start: 2.0, end: 3.2, at: [[-20.3, 7.0], [-20.4, 11.5]], easing: 'linear' },
+      { type: 'break', start: 3.2, end: 4.8, at: [[-18.0, 18.5], [-14.0, 25.0]], easing: 'linear' },
       { type: 'break', start: 4.8, end: 5.8, at: [[-12.0, 29.0]], easing: 'easeOut' },
     ]),
   ];
@@ -558,8 +559,8 @@ function glanceRpoOffense(): PlayerTrack[] {
   return [
     ...insideZoneLine(5.4),
     makeTrack('qb', 'QB', 'offense', 12, [0, -2.5], [
-      { type: 'dropback', start: 2.0, end: 2.6, at: [[-0.3, -3.6]], easing: 'easeOut', smooth: false },
-      { type: 'dropback', start: 2.6, end: 3.1, at: [[0.0, -3.9]], easing: 'easeInOut', smooth: false },
+      { type: 'dropback', start: 2.0, end: 2.4, at: [[-1.7, -3.2]], easing: 'easeOut', smooth: false },
+      { type: 'dropback', start: 2.4, end: 3.1, at: [[-0.4, -3.9]], easing: 'easeInOut', smooth: false },
       { type: 'dropback', start: 3.1, end: 4.2, at: [[0.2, -4.2]], easing: 'easeInOut', smooth: false },
     ]),
     insideZoneRun(),
@@ -636,6 +637,7 @@ export const EXTRA_CONCEPTS: ExtraConcept[] = [
     name: 'Stick',
     summary: 'Quick game: #1 clears out, slot snaps out at 5-6 yd, back swings to the flat. 3-step drop.',
     category: 'pass',
+    reads: ['wr3', 'rb', 'wr2', 'wr1'],
     events: () => eventsFrom(QUICK),
     offense: stickOffense,
   },
@@ -644,6 +646,7 @@ export const EXTRA_CONCEPTS: ExtraConcept[] = [
     name: 'Dagger',
     summary: 'Slot runs a seam to clear the safety; outside receiver digs in behind him at 12 yd.',
     category: 'pass',
+    reads: ['wr2', 'wr3', 'wr1', 'rb', 'te'],
     events: () => eventsFrom(FIVE_STEP),
     offense: daggerOffense,
   },
@@ -652,6 +655,7 @@ export const EXTRA_CONCEPTS: ExtraConcept[] = [
     name: 'Inside Zone',
     summary: 'The line reaches right and climbs; the back presses the A-gap and makes one cut.',
     category: 'run',
+    reads: ['rb'],
     events: () => eventsFrom(RUN),
     offense: insideZoneOffense,
   },
@@ -660,6 +664,7 @@ export const EXTRA_CONCEPTS: ExtraConcept[] = [
     name: 'Power',
     summary: 'Down blocks left, backside guard pulls and wraps to the linebacker; the back hits the C-gap.',
     category: 'run',
+    reads: ['rb'],
     events: () => eventsFrom(RUN),
     offense: powerOffense,
   },
@@ -668,6 +673,7 @@ export const EXTRA_CONCEPTS: ExtraConcept[] = [
     name: 'Jet Sweep',
     summary: 'Slot sprints across in pre-snap motion, takes the handoff at full speed and turns the corner.',
     category: 'run',
+    reads: ['wr2'],
     events: () => eventsFrom(RUN),
     offense: jetSweepOffense,
   },
@@ -676,6 +682,7 @@ export const EXTRA_CONCEPTS: ExtraConcept[] = [
     name: 'Bootleg',
     summary: 'Play-action inside zone, then the QB rolls out with a three-level flood: flat, crosser, go.',
     category: 'play-action',
+    reads: ['te', 'wr3', 'wr1', 'wr2'],
     events: () => eventsFrom(BOOT),
     offense: bootlegOffense,
   },
@@ -684,6 +691,7 @@ export const EXTRA_CONCEPTS: ExtraConcept[] = [
     name: 'HB Slip Screen',
     summary: 'The line sets, then releases right in a convoy for the back, who chips and slips out.',
     category: 'screen',
+    reads: ['rb'],
     events: () => eventsFrom(SCREEN),
     offense: hbScreenOffense,
   },
@@ -692,6 +700,7 @@ export const EXTRA_CONCEPTS: ExtraConcept[] = [
     name: 'Glance RPO',
     summary: 'Inside zone with a glance route from #1. The QB rides the back, reads the defender, throws.',
     category: 'rpo',
+    reads: ['wr2', 'wr1'],
     events: () => eventsFrom(RPO),
     offense: glanceRpoOffense,
   },
@@ -700,6 +709,7 @@ export const EXTRA_CONCEPTS: ExtraConcept[] = [
     name: 'Speed Option',
     summary: 'The QB attacks the unblocked end and keeps the ball or pitches it to the back outside.',
     category: 'run',
+    reads: ['rb'],
     events: () => eventsFrom(RUN),
     offense: speedOptionOffense,
   },

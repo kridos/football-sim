@@ -75,22 +75,16 @@ export function TimelineDrawer({ compact = false }: { compact?: boolean }) {
   const setSpeed = usePlayStore((state) => state.setSpeed);
   const setLoop = usePlayStore((state) => state.setLoop);
   const restart = usePlayStore((state) => state.restart);
+  const seek = usePlayStore((state) => state.seek);
   const setTimelineZoom = usePlayStore((state) => state.setTimelineZoom);
   const toggleSnap = usePlayStore((state) => state.toggleSnap);
   const toggleDrawer = usePlayStore((state) => state.toggleDrawer);
 
   const time = usePlaybackTime();
-  const phase = time < play.snapTime ? 'pre-snap' : time >= play.duration ? 'ended' : 'live';
-  const phaseStyle =
-    phase === 'pre-snap'
-      ? 'bg-amber-400/10 text-amber-300 ring-amber-400/30'
-      : phase === 'live'
-        ? 'bg-emerald-400/10 text-emerald-300 ring-emerald-400/30'
-        : 'bg-slate-700/40 text-slate-300 ring-slate-500/30';
   const events = [...play.events].sort((a, b) => a.time - b.time);
 
   return (
-    <footer className="border-t border-slate-800 bg-slate-950/95">
+    <footer className="border-t border-plum-800 bg-plum-950/95">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2">
         {/* Transport buttons */}
         <div className="flex items-center gap-2">
@@ -99,7 +93,7 @@ export function TimelineDrawer({ compact = false }: { compact?: boolean }) {
             onClick={restart}
             title="Restart from 0:00"
             aria-label="Restart play"
-            className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-900 text-slate-300 ring-1 ring-white/10 transition hover:bg-slate-800 hover:text-white active:scale-95"
+            className="flex h-8 w-8 items-center justify-center rounded-lg bg-plum-900 text-plum-300 ring-1 ring-white/10 transition hover:bg-plum-800 hover:text-white active:scale-95"
           >
             <RestartIcon />
           </button>
@@ -108,7 +102,7 @@ export function TimelineDrawer({ compact = false }: { compact?: boolean }) {
             onClick={togglePlay}
             title={isPlaying ? 'Pause (Space)' : 'Play (Space)'}
             aria-label={isPlaying ? 'Pause' : 'Play'}
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-400 text-slate-950 shadow-lg shadow-emerald-500/20 transition hover:bg-emerald-300 active:scale-95"
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-gold-400 text-plum-950 shadow-lg shadow-gold-500/20 transition hover:bg-gold-300 active:scale-95"
           >
             {isPlaying ? <PauseIcon /> : <PlayIcon />}
           </button>
@@ -119,8 +113,8 @@ export function TimelineDrawer({ compact = false }: { compact?: boolean }) {
             title="Loop playback"
             className={`flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold ring-1 transition active:scale-95 ${
               loop
-                ? 'bg-emerald-400/15 text-emerald-300 ring-emerald-400/40'
-                : 'bg-slate-900 text-slate-400 ring-white/10 hover:text-slate-200'
+                ? 'bg-gold-400/15 text-gold-300 ring-gold-400/40'
+                : 'bg-plum-900 text-plum-400 ring-white/10 hover:text-plum-200'
             }`}
           >
             <LoopIcon />
@@ -130,7 +124,7 @@ export function TimelineDrawer({ compact = false }: { compact?: boolean }) {
 
         {/* Speed */}
         <div
-          className="flex items-center rounded-lg bg-slate-900 p-0.5 ring-1 ring-white/10"
+          className="flex items-center rounded-lg bg-plum-900 p-0.5 ring-1 ring-white/10"
           role="group"
           aria-label="Playback speed"
         >
@@ -141,7 +135,7 @@ export function TimelineDrawer({ compact = false }: { compact?: boolean }) {
               onClick={() => setSpeed(value)}
               aria-pressed={speed === value}
               className={`rounded-md px-2.5 py-1 text-xs font-semibold tabular-nums transition ${
-                speed === value ? 'bg-slate-700 text-white shadow' : 'text-slate-400 hover:text-slate-200'
+                speed === value ? 'bg-plum-700 text-white shadow' : 'text-plum-400 hover:text-plum-200'
               }`}
             >
               {value}×
@@ -149,27 +143,32 @@ export function TimelineDrawer({ compact = false }: { compact?: boolean }) {
           ))}
         </div>
 
-        {/* Time readout and phase */}
-        <div className="flex items-center gap-2">
-          <span className="text-[11px] tabular-nums text-slate-200">
-            {time.toFixed(2)}
-            <span className="text-slate-500"> / {play.duration.toFixed(2)} s</span>
-          </span>
-          <span
-            className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ring-1 ${phaseStyle}`}
-          >
-            {phase === 'pre-snap' ? 'Pre-snap' : phase === 'live' ? 'Live' : 'Ended'}
-          </span>
-        </div>
+        <input
+          type="range"
+          aria-label="Time in the play"
+          min={0}
+          max={play.duration}
+          step={0.01}
+          value={time}
+          onChange={(event) => seek(Number(event.target.value))}
+          className="min-w-32 flex-1 accent-gold-400"
+        />
+        <span className="w-44 text-[13px] tabular-nums text-plum-200">
+          {time < play.snapTime
+            ? `Snap in ${(play.snapTime - time).toFixed(1)} s`
+            : `${(time - play.snapTime).toFixed(1)} s after the snap`}
+        </span>
 
         <div className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-2">
+          {drawerOpen ? (
+            <>
           {/* Event legend */}
           <div className="hidden items-center gap-2.5 xl:flex" aria-label="Timeline events">
             {events.map((event) => (
               <span
                 key={event.id}
                 title={`${EVENT_LABELS[event.type]} at ${event.time.toFixed(2)} s`}
-                className="flex items-center gap-1 text-[10px] text-slate-400"
+                className="flex items-center gap-1 text-xs text-plum-400"
               >
                 <span
                   className="h-2 w-2 rounded-sm"
@@ -188,11 +187,11 @@ export function TimelineDrawer({ compact = false }: { compact?: boolean }) {
               disabled={timelineZoom <= MIN_TIMELINE_ZOOM}
               title="Zoom out timeline"
               aria-label="Zoom out timeline"
-              className="flex h-7 w-7 items-center justify-center rounded-md bg-slate-900 text-sm font-bold text-slate-300 ring-1 ring-white/10 transition hover:bg-slate-800 hover:text-white active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+              className="flex h-9 w-7 items-center justify-center rounded-md bg-plum-900 text-sm font-bold text-plum-300 ring-1 ring-white/10 transition hover:bg-plum-800 hover:text-white active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
             >
               −
             </button>
-            <span className="w-14 text-center text-[10px] tabular-nums text-slate-400">
+            <span className="w-14 text-center text-xs tabular-nums text-plum-400">
               {Math.round(timelineZoom)} px/s
             </span>
             <button
@@ -201,7 +200,7 @@ export function TimelineDrawer({ compact = false }: { compact?: boolean }) {
               disabled={timelineZoom >= MAX_TIMELINE_ZOOM}
               title="Zoom in timeline"
               aria-label="Zoom in timeline"
-              className="flex h-7 w-7 items-center justify-center rounded-md bg-slate-900 text-sm font-bold text-slate-300 ring-1 ring-white/10 transition hover:bg-slate-800 hover:text-white active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+              className="flex h-9 w-7 items-center justify-center rounded-md bg-plum-900 text-sm font-bold text-plum-300 ring-1 ring-white/10 transition hover:bg-plum-800 hover:text-white active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
             >
               +
             </button>
@@ -213,34 +212,37 @@ export function TimelineDrawer({ compact = false }: { compact?: boolean }) {
             onClick={toggleSnap}
             aria-pressed={snapEnabled}
             title="Snap segment edits and scrubbing to 0.1 s"
-            className={`flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-[11px] font-semibold ring-1 transition active:scale-95 ${
+            className={`flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-semibold ring-1 transition active:scale-95 ${
               snapEnabled
-                ? 'bg-emerald-400/15 text-emerald-300 ring-emerald-400/40'
-                : 'bg-slate-900 text-slate-400 ring-white/10 hover:text-slate-200'
+                ? 'bg-gold-400/15 text-gold-300 ring-gold-400/40'
+                : 'bg-plum-900 text-plum-400 ring-white/10 hover:text-plum-200'
             }`}
           >
             <span
-              className={`h-2 w-2 rounded-full ${snapEnabled ? 'bg-emerald-300' : 'bg-slate-600'}`}
+              className={`h-2 w-2 rounded-full ${snapEnabled ? 'bg-gold-300' : 'bg-plum-600'}`}
             />
             Snap
           </button>
+
+            </>
+          ) : null}
 
           {/* Drawer toggle */}
           <button
             type="button"
             onClick={toggleDrawer}
             aria-expanded={drawerOpen}
-            title={drawerOpen ? 'Hide timeline' : 'Show timeline'}
-            className="flex h-7 items-center gap-1.5 rounded-lg bg-slate-900 px-2.5 text-[11px] font-semibold text-slate-300 ring-1 ring-white/10 transition hover:bg-slate-800 hover:text-white active:scale-95"
+            title={drawerOpen ? 'Hide the timeline' : 'Change when each part of a route starts and ends'}
+            className="flex h-9 items-center gap-1.5 rounded-lg bg-plum-900 px-2.5 text-[13px] font-semibold text-plum-300 ring-1 ring-white/10 transition hover:bg-plum-800 hover:text-white active:scale-95"
           >
             <ChevronIcon open={drawerOpen} />
-            Timeline
+            Edit timing
           </button>
         </div>
       </div>
 
       {drawerOpen ? (
-        <div className="border-t border-slate-800/70 px-3 pb-3 pt-2">
+        <div className="border-t border-plum-800/70 px-3 pb-3 pt-2">
           <Timeline maxHeightClass={compact ? 'max-h-[24vh]' : 'max-h-[40vh]'} />
         </div>
       ) : null}

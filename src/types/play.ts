@@ -89,6 +89,12 @@ export interface PlayDocument {
   defense: PlayerTrack[];
   events: TimelineEvent[];
   coverageTag: CoverageTag;
+  /** Receiver ids in the order the quarterback reads them. Read it with playReads(). */
+  reads?: string[];
+  /** What the play works against, in the coach's own words. The guide fills it in until then. */
+  goodAgainst?: string;
+  /** Anything else worth writing down. */
+  notes?: string;
 }
 
 export const PLAY_UNITS: { id: PlayUnit; label: string }[] = [
@@ -98,5 +104,12 @@ export const PLAY_UNITS: { id: PlayUnit; label: string }[] = [
 ];
 
 export const playUnit = (play: Pick<PlayDocument, 'unit'>): PlayUnit => play.unit ?? 'offense';
+
+/** The team a playbook page is about. On kicking plays that is the kicking team. */
+export const ownSide = (play: Pick<PlayDocument, 'unit'>): TeamSide => (playUnit(play) === 'defense' ? 'defense' : 'offense');
+
+/** The play's name without its opponent: "Smash — Cover 3" is Smash, and "Cover 3 vs Smash" is Cover 3. */
+export const playTitle = (play: Pick<PlayDocument, 'unit' | 'name'>): string =>
+  playUnit(play) === 'defense' ? play.name.replace(/ vs .*?(?= \(copy\)|$)/, '') : play.name.replace(/ — (Cover \d|Double A Blitz)/, '');
 
 export const ballOnYard = (play: Pick<PlayDocument, 'ballOn'>): number => play.ballOn ?? 25;

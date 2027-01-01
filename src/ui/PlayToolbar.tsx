@@ -1,23 +1,73 @@
 import { useRef } from 'react';
 import { downloadPlayJson, parsePlayJson } from '../data/playIO';
+import {
+  STARTER_CONCEPTS,
+  STARTER_COVERAGES,
+  buildDefenseCall,
+  faceCoverage,
+  identifyStarter,
+  type StarterConceptId,
+  type StarterCoverage,
+} from '../data/starterPlays';
 import { usePlaybookStore } from '../store/playbookStore';
 import { usePlayStore } from '../store/playStore';
+import { playTitle, playUnit } from '../types/play';
+import { QUIET, SECONDARY, SELECT } from './controls';
 
-const BUTTON_BASE =
-  'flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-[11px] font-semibold ring-1 transition active:scale-95';
-const BUTTON_IDLE = 'bg-slate-900 text-slate-300 ring-white/10 hover:bg-slate-800 hover:text-white';
-const BUTTON_ACTIVE = 'bg-emerald-400/15 text-emerald-300 ring-emerald-400/40';
+const MENU_ITEM = 'block w-full rounded px-3 py-2 text-left text-sm font-medium text-plum-100 hover:bg-plum-700 hover:text-white';
 
-/**
- * Header tools for the play editor: open the starter library, toggle on-field
- * route editing, flip left/right, duplicate, import JSON, export JSON.
- */
+/** What the open play faces. Changing it keeps any route edits on an offense play. */
+function Opponent() {
+  const play = usePlayStore((state) => state.play);
+  const setPlay = usePlayStore((state) => state.setPlay);
+  const unit = playUnit(play);
+  const starter = identifyStarter(play.id);
+  if (unit === 'special') return null;
+  if (unit === 'defense') {
+    if (!starter) return null;
+    return (
+      <label className="flex items-center gap-2 text-sm text-plum-300">
+        against
+        <select
+          className={SELECT}
+          value={starter.conceptId}
+          onChange={(event) => setPlay(buildDefenseCall(starter.coverage, event.target.value as StarterConceptId))}
+        >
+          {STARTER_CONCEPTS.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+      </label>
+    );
+  }
+  const known = STARTER_COVERAGES.some((c) => c === play.coverageTag);
+  return (
+    <label className="flex items-center gap-2 text-sm text-plum-300">
+      against
+      <select
+        className={SELECT}
+        value={play.coverageTag}
+        onChange={(event) => setPlay(faceCoverage(play, event.target.value as StarterCoverage))}
+      >
+        {known ? null : <option>{play.coverageTag}</option>}
+        {STARTER_COVERAGES.map((c) => (
+          <option key={c}>{c}</option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+/** The bar for the open play: which play, against what, then the tools to change and keep it. */
 export function PlayToolbar() {
   const play = usePlayStore((state) => state.play);
+  const screen = usePlayStore((state) => state.screen);
   const libraryOpen = usePlayStore((state) => state.libraryOpen);
   const editMode = usePlayStore((state) => state.editMode);
-  const toggleLibrary = usePlayStore((state) => state.toggleLibrary);
   const showRoutes = usePlayStore((state) => state.showRoutes);
+  const toggleLibrary = usePlayStore((state) => state.toggleLibrary);
   const toggleRoutes = usePlayStore((state) => state.toggleRoutes);
   const toggleEditMode = usePlayStore((state) => state.toggleEditMode);
   const flipPlay = usePlayStore((state) => state.flipPlay);
@@ -25,114 +75,94 @@ export function PlayToolbar() {
   const setPlay = usePlayStore((state) => state.setPlay);
   const setNotice = usePlayStore((state) => state.setNotice);
   const addToPlaybook = usePlaybookStore((state) => state.addPlay);
-  const screen = usePlayStore((state) => state.screen);
   const fileRef = useRef<HTMLInputElement>(null);
+  const menuRef = useRef<HTMLDetailsElement>(null);
 
   const importFile = async (file: File | undefined) => {
     if (!file) return;
     try {
-      const text = await file.text();
-      const result = parsePlayJson(text);
+      const result = parsePlayJson(await file.text());
       if (result.ok) {
         setPlay(result.play);
-        setNotice('ok', `Loaded "${result.play.name}".`);
+        setNotice('ok', `Opened "${result.play.name}".`);
       } else {
-        setNotice('error', `Import failed: ${result.error}`);
+        setNotice('error', `That file could not be opened: ${result.error}`);
       }
     } catch {
-      setNotice('error', 'Import failed: the file could not be read.');
+      setNotice('error', 'That file could not be read. Choose a play saved from this site.');
     }
-  };
-
-  const exportPlay = () => {
-    const fileName = downloadPlayJson(play);
-    setNotice('ok', `Exported ${fileName}.`);
   };
 
   const saveToPlaybook = () => {
     const action = addToPlaybook(play);
-    setNotice(
-      'ok',
-      action === 'added' ? `Added "${play.name}" to the playbook.` : `Updated "${play.name}" in the playbook.`,
-    );
+    setNotice('ok', action === 'added' ? `Saved "${play.name}" to your playbook.` : `Updated "${play.name}" in your playbook.`);
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-1.5" role="toolbar" aria-label="Play tools">
-      <button
-        type="button"
-        onClick={toggleLibrary}
-        aria-pressed={libraryOpen && screen === 'studio'}
-        title="Open the starter play library"
-        className={`${BUTTON_BASE} ${libraryOpen ? BUTTON_ACTIVE : BUTTON_IDLE}`}
-      >
-        Library
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 bg-plum-900 px-4 py-2" role="toolbar" aria-label="Play tools">
+      <h1 className="text-2xl font-bold leading-none text-white">{playTitle(play)}</h1>
+      {/* A playbook page is about your own team. */}
+      {screen === 'playbook' ? null : <Opponent />}
+      <button type="button" onClick={toggleLibrary} aria-expanded={libraryOpen} className={SECONDARY}>
+        Choose a play
       </button>
-      <button
-        type="button"
-        onClick={toggleEditMode}
-        aria-pressed={editMode && screen === 'studio'}
-        title="Show route handles on the field"
-        className={`${BUTTON_BASE} ${editMode ? BUTTON_ACTIVE : BUTTON_IDLE}`}
-      >
-        Edit routes
-      </button>
-      {screen === 'studio' ? (
-        <button
-          type="button"
-          onClick={toggleRoutes}
-          aria-pressed={showRoutes}
-          title="Show every player's route as a dashed line on the field"
-          className={`${BUTTON_BASE} ${showRoutes ? BUTTON_ACTIVE : BUTTON_IDLE}`}
-        >
-          Show routes
+
+      <div className="ml-auto flex flex-wrap items-center gap-1">
+        {screen === 'studio' ? (
+          <label className={`${QUIET} cursor-pointer gap-2`}>
+            <input type="checkbox" checked={showRoutes} onChange={toggleRoutes} className="h-4 w-4 accent-gold-400" />
+            Show routes
+          </label>
+        ) : null}
+        {screen === 'studio' ? (
+          <>
+        <button type="button" onClick={toggleEditMode} aria-pressed={editMode} className={editMode ? SECONDARY : QUIET}>
+          {editMode ? 'Done editing' : 'Edit routes'}
         </button>
-      ) : null}
-      <button
-        type="button"
-        onClick={flipPlay}
-        title="Mirror the play left to right"
-        className={`${BUTTON_BASE} ${BUTTON_IDLE}`}
-      >
-        Flip L/R
-      </button>
-      <button
-        type="button"
-        onClick={duplicatePlay}
-        title="Make a copy of this play"
-        className={`${BUTTON_BASE} ${BUTTON_IDLE}`}
-      >
-        Duplicate
-      </button>
-      <button
-        type="button"
-        onClick={() => fileRef.current?.click()}
-        title="Import a play from a JSON file"
-        className={`${BUTTON_BASE} ${BUTTON_IDLE}`}
-      >
-        Import
-      </button>
-      <button
-        type="button"
-        onClick={exportPlay}
-        title="Download this play as a JSON file"
-        className={`${BUTTON_BASE} ${BUTTON_IDLE}`}
-      >
-        Export
-      </button>
-      <button
-        type="button"
-        onClick={saveToPlaybook}
-        title="Save this play in your playbook (Playbook screen)"
-        className={`${BUTTON_BASE} bg-amber-400/10 text-amber-300 ring-amber-400/30 hover:bg-amber-400/20`}
-      >
-        Add to playbook
-      </button>
+        <button type="button" onClick={saveToPlaybook} className={QUIET}>
+          Save to playbook
+        </button>
+          </>
+        ) : null}
+        <details
+          ref={menuRef}
+          className="relative"
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') event.currentTarget.open = false;
+          }}
+        >
+          <summary className={`${QUIET} list-none`}>More</summary>
+          <div
+            className="absolute right-0 top-11 z-40 w-56 rounded-md bg-plum-800 p-1 shadow-2xl"
+            // Safari does not focus buttons on click, which would close the menu before the click lands.
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => {
+              if (menuRef.current) menuRef.current.open = false;
+            }}
+          >
+            <button type="button" className={MENU_ITEM} onClick={flipPlay}>
+              Flip left and right
+            </button>
+            <button type="button" className={MENU_ITEM} onClick={duplicatePlay}>
+              Make a copy
+            </button>
+            <button type="button" className={MENU_ITEM} onClick={() => setNotice('ok', `Downloaded ${downloadPlayJson(play)}.`)}>
+              Download play file
+            </button>
+            <button type="button" className={MENU_ITEM} onClick={() => fileRef.current?.click()}>
+              Open play file
+            </button>
+          </div>
+        </details>
+      </div>
       <input
         ref={fileRef}
         type="file"
         accept=".json,application/json"
-        aria-label="Import play JSON"
+        aria-label="Open play file"
         className="hidden"
         onChange={(event) => {
           const file = event.target.files?.[0];

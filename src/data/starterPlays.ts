@@ -60,6 +60,8 @@ export interface StarterConcept {
   name: string;
   summary: string;
   category: PlayCategory;
+  /** Receiver ids in the order the quarterback reads them. On a run, the ball carrier. */
+  reads: string[];
   /** Timeline events for one play of this concept (fresh objects every call). */
   events: () => TimelineEvent[];
   /** The 11 offensive tracks for one play of this concept (fresh objects every call). */
@@ -72,6 +74,7 @@ export const STARTER_CONCEPTS: StarterConcept[] = [
     name: 'Smash',
     summary: 'Hitch outside and corner from the slot. Good versus Cover 2.',
     category: 'pass',
+    reads: SAMPLE_PLAY.reads ?? [],
     events: makeEvents,
     buildOffense: smashOffense,
   },
@@ -80,6 +83,7 @@ export const STARTER_CONCEPTS: StarterConcept[] = [
     name: 'Flood',
     summary: 'Three routes to one side at three depths: flat, crosser, corner.',
     category: 'pass',
+    reads: ['wr3', 'te', 'rb', 'wr2', 'wr1'],
     events: makeEvents,
     buildOffense: floodOffense,
   },
@@ -88,6 +92,7 @@ export const STARTER_CONCEPTS: StarterConcept[] = [
     name: 'Mesh',
     summary: 'Two shallow crossers from opposite sides, with a dig behind them.',
     category: 'pass',
+    reads: ['te', 'wr3', 'wr2', 'wr1', 'rb'],
     events: makeEvents,
     buildOffense: meshOffense,
   },
@@ -96,6 +101,7 @@ export const STARTER_CONCEPTS: StarterConcept[] = [
     name: 'Four Verticals',
     summary: 'Four vertical routes stretch the deep coverage.',
     category: 'pass',
+    reads: ['te', 'wr3', 'wr1', 'wr2', 'rb'],
     events: makeEvents,
     buildOffense: fourVerticalsOffense,
   },
@@ -104,6 +110,7 @@ export const STARTER_CONCEPTS: StarterConcept[] = [
     name: concept.name,
     summary: concept.summary,
     category: concept.category,
+    reads: concept.reads,
     events: concept.events,
     buildOffense: concept.offense,
   })),
@@ -354,24 +361,24 @@ function fourVerticalsOffense(): PlayerTrack[] {
       { type: 'break', start: 4.5, end: 5.5, at: [[-10.0, 2.8]], easing: 'easeOut' },
     ]),
     makeTrack('te', 'TE', 'offense', 85, [5.6, -0.6], [
-      { type: 'stem', start: 2.0, end: 2.8, at: [[6.0, 8.0]], easing: 'linear' },
-      { type: 'break', start: 2.8, end: 4.4, at: [[5.2, 16.0], [4.4, 24.0], [4.2, 29.0]], easing: 'linear' },
-      { type: 'break', start: 4.4, end: 5.6, at: [[4.2, 30.5]], easing: 'easeOut' },
+      { type: 'stem', start: 2.0, end: 2.8, at: [[6.0, 6.0]], easing: 'linear' },
+      { type: 'break', start: 2.8, end: 4.4, at: [[5.2, 12.0], [4.4, 17.0], [4.2, 21.0]], easing: 'linear' },
+      { type: 'break', start: 4.4, end: 5.6, at: [[4.2, 29.0]], easing: 'linear' },
     ]),
     makeTrack('wr1', 'WR1', 'offense', 88, [20.0, -0.8], [
-      { type: 'stem', start: 2.0, end: 3.4, at: [[20.2, 12.0], [20.3, 22.0], [20.2, 27.0]], easing: 'linear' },
-      { type: 'break', start: 3.4, end: 4.6, at: [[19.8, 31.0]], easing: 'linear' },
-      { type: 'break', start: 4.6, end: 5.6, at: [[19.6, 32.5]], easing: 'easeOut' },
+      { type: 'stem', start: 2.0, end: 3.4, at: [[20.2, 6.0], [20.3, 9.0], [20.2, 12.0]], easing: 'linear' },
+      { type: 'break', start: 3.4, end: 4.6, at: [[19.8, 23.0]], easing: 'linear' },
+      { type: 'break', start: 4.6, end: 5.6, at: [[19.6, 31.5]], easing: 'linear' },
     ]),
     makeTrack('wr2', 'WR2', 'offense', 11, [-20.0, -0.8], [
-      { type: 'stem', start: 2.0, end: 3.4, at: [[-20.2, 12.0], [-20.3, 22.0], [-20.2, 27.0]], easing: 'linear' },
-      { type: 'break', start: 3.4, end: 4.6, at: [[-19.8, 31.0]], easing: 'linear' },
-      { type: 'break', start: 4.6, end: 5.6, at: [[-19.6, 32.5]], easing: 'easeOut' },
+      { type: 'stem', start: 2.0, end: 3.4, at: [[-20.2, 6.0], [-20.3, 9.0], [-20.2, 12.0]], easing: 'linear' },
+      { type: 'break', start: 3.4, end: 4.6, at: [[-19.8, 23.0]], easing: 'linear' },
+      { type: 'break', start: 4.6, end: 5.6, at: [[-19.6, 31.5]], easing: 'linear' },
     ]),
     makeTrack('wr3', 'WR3', 'offense', 17, [-11.5, -0.9], [
-      { type: 'stem', start: 2.0, end: 2.8, at: [[-11.0, 8.0]], easing: 'linear' },
-      { type: 'break', start: 2.8, end: 4.4, at: [[-10.0, 16.0], [-8.2, 24.0], [-7.4, 29.0]], easing: 'linear' },
-      { type: 'break', start: 4.4, end: 5.6, at: [[-7.2, 30.5]], easing: 'easeOut' },
+      { type: 'stem', start: 2.0, end: 2.8, at: [[-11.0, 6.0]], easing: 'linear' },
+      { type: 'break', start: 2.8, end: 4.4, at: [[-10.0, 12.0], [-8.2, 17.0], [-7.4, 21.0]], easing: 'linear' },
+      { type: 'break', start: 4.4, end: 5.6, at: [[-7.2, 29.0]], easing: 'linear' },
     ]),
   ];
 }
@@ -396,6 +403,7 @@ export function buildStarterPlay(conceptId: StarterConceptId, coverage: StarterC
     unit: 'offense',
     name: `${concept.name} — ${coverage}`,
     category: concept.category,
+    reads: [...concept.reads],
     snapTime: SNAP_TIME,
     duration: DURATION,
     offense,
