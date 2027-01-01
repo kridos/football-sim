@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Canvas, useThree } from '@react-three/fiber';
 import { OrbitControls, PerformanceMonitor } from '@react-three/drei';
 import * as THREE from 'three';
+import { playbackClock } from '../store/playbackClock';
 import { usePlayStore } from '../store/playStore';
 import { ballOnYard } from '../types/play';
 import { Effects } from './Effects';
@@ -145,7 +146,8 @@ export function World({ ballOn, lines }: { ballOn: number; lines?: boolean }) {
 }
 
 export function Scene() {
-  const ballOn = usePlayStore((state) => ballOnYard(state.play));
+  const play = usePlayStore((state) => state.play);
+  const showRoutes = usePlayStore((state) => state.showRoutes);
   return (
     <Canvas
       dpr={[1, 1.5]}
@@ -153,10 +155,10 @@ export function Scene() {
       camera={{ fov: 45, near: 0.1, far: 800, position: [0, 21, -25] }}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
     >
-      <World ballOn={ballOn} lines />
+      <World ballOn={ballOnYard(play)} lines />
       <Players />
       <StudioBall />
-      <RoutePreview />
+      {showRoutes ? <RoutePreview play={play} getTime={playbackClock.getTime} /> : null}
       <RouteEditor />
       <OrbitControls
         makeDefault

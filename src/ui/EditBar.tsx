@@ -1,4 +1,5 @@
 import { usePlayStore } from '../store/playStore';
+import { ReadsEditor } from './ReadsEditor';
 
 /**
  * Route editor panel. Pick a player, then drag the rings on the field to move
@@ -33,14 +34,14 @@ export function EditBar() {
   return (
     <aside
       aria-label="Route editor"
-      className="absolute left-3 top-3 z-20 w-[280px] max-w-[calc(100%-1.5rem)] rounded-xl border border-slate-700/80 bg-slate-950/90 p-3 shadow-2xl backdrop-blur"
+      className="tl-scroll absolute left-3 top-3 z-20 max-h-[calc(100%-1.5rem)] w-[280px] overflow-y-auto max-w-[calc(100%-1.5rem)] rounded-xl border border-plum-700/80 bg-plum-950/90 p-3 shadow-2xl backdrop-blur"
     >
       <div className="mb-2 flex items-center justify-between gap-2">
-        <h2 className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-300">Route Editor</h2>
+        <h2 className="text-xl font-bold text-white">Edit routes</h2>
         <button
           type="button"
           onClick={closeEditMode}
-          className="rounded-md bg-slate-900 px-2 py-0.5 text-[10px] font-semibold text-slate-300 ring-1 ring-white/10 transition hover:bg-slate-800 hover:text-white"
+          className="rounded-md bg-plum-900 px-2 py-0.5 text-xs font-semibold text-plum-300 ring-1 ring-white/10 transition hover:bg-plum-800 hover:text-white"
         >
           Done
         </button>
@@ -49,7 +50,7 @@ export function EditBar() {
       <div className="space-y-2">
         {groups.map((group) => (
           <div key={group.title}>
-            <div className="mb-1 text-[9px] font-bold uppercase tracking-[0.18em] text-slate-500">
+            <div className="mb-1 text-xs font-bold text-plum-500">
               {group.title}
             </div>
             <div className="grid grid-cols-6 gap-1">
@@ -62,10 +63,10 @@ export function EditBar() {
                     onClick={() => setEditingPlayer(track.id)}
                     aria-pressed={isActive}
                     title={`Edit ${track.label} route`}
-                    className={`flex items-center justify-center gap-1 rounded-md px-1 py-1 text-[10px] font-semibold ring-1 transition active:scale-95 ${
+                    className={`flex items-center justify-center gap-1 rounded-md px-1 py-1 text-xs font-semibold ring-1 transition active:scale-95 ${
                       isActive
-                        ? 'bg-emerald-400 text-slate-950 ring-emerald-300'
-                        : 'bg-slate-900 text-slate-300 ring-white/10 hover:bg-slate-800 hover:text-white'
+                        ? 'bg-gold-400 text-plum-950 ring-gold-300'
+                        : 'bg-plum-900 text-plum-300 ring-white/10 hover:bg-plum-800 hover:text-white'
                     }`}
                   >
                     <span
@@ -82,7 +83,9 @@ export function EditBar() {
         ))}
       </div>
 
-      <p role="status" className="mt-2 text-[10px] leading-snug text-slate-400">
+      <ReadsEditor />
+
+      <p role="status" className="mt-2 text-xs leading-snug text-plum-400">
         {hint}
       </p>
     </aside>

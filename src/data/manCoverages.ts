@@ -26,7 +26,7 @@ export type ManCoverageId = 'Cover 1' | 'Cover 0' | 'Double A Blitz';
 
 type CoveredId = 'wr1' | 'wr2' | 'wr3' | 'te' | 'rb';
 
-interface ManSpec {
+export interface ManSpec {
   id: string;
   label: string;
   number: number;
@@ -149,8 +149,41 @@ function doubleASpecs(): ManSpec[] {
   ];
 }
 
+/**
+ * Who covers whom in a saved play, by defender id. Read from the coverage name, so plays that
+ * were saved or copied keep their matchups. Defenders sent on a blitz cover nobody.
+ */
+export function manAssignments(play: PlayDocument): Map<string, ManSpec> {
+  const tag = play.coverageTag;
+  const specs =
+    tag === 'Blitz' ? doubleASpecs() : tag === 'Cover 0' || tag === 'Cover 1' || tag === 'Man' ? fiveManSpecs(tag === 'Cover 0') : [];
+  return new Map(
+    specs
+      .filter((spec) => {
+        const defender = play.defense.find((t) => t.id === spec.id);
+        return defender?.segments.every((s) => s.type !== 'blitz') && play.offense.some((t) => t.id === spec.covers);
+      })
+      .map((spec) => [spec.id, spec]),
+  );
+}
+
+/** Redraw the man defenders' paths after a route was edited, so the lines match what they do. */
+export function redrawManTracks(play: PlayDocument): PlayDocument {
+  const specs = manAssignments(play);
+  if (specs.size === 0) return play;
+  return {
+    ...play,
+    defense: play.defense.map((track) => {
+      const spec = specs.get(track.id);
+      if (!spec) return track;
+      const { startPos, segments } = manTrack(spec, { ...play, defense: [] }, play.snapTime, play.duration);
+      return { ...track, startPos, segments };
+    }),
+  };
+}
+
 /** Defender spot for one receiver position: inside hip, trailing, never past the cushion. */
-function manSpot(x: number, z: number, spec: ManSpec): Vec2 {
+export function manSpot(x: number, z: number, spec: ManSpec): Vec2 {
   const side = x >= 0 ? 1 : -1;
   const defX = Math.min(MAX_X, Math.max(-MAX_X, x - side * spec.inside));
   const defZ = Math.max(z - spec.trail, spec.floor);

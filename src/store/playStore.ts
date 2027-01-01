@@ -1,6 +1,9 @@
 import { useSyncExternalStore } from 'react';
 import { create } from 'zustand';
 import { loadPlayFromStorage } from '../data/playIO';
+import { goodAgainst } from '../data/guide';
+import { redrawManTracks } from '../data/manCoverages';
+import { withRead } from '../data/reads';
 import { SAMPLE_PLAY } from '../data/samplePlay';
 import { duplicatePlay as duplicatePlayDoc, flipPlayHorizontal, updateWaypointInPlay } from '../sim/routeOps';
 import { updateSegmentTimesInPlay, type SegmentTimes } from '../sim/timelineOps';
@@ -74,6 +77,10 @@ interface PlayStoreState {
   updateWaypoint: (playerId: string, segmentId: string, waypointIndex: number, point: Vec2) => void;
   /** Move the play to another playbook section. */
   setUnit: (unit: PlayUnit) => void;
+  /** Place a receiver in the read order (0 = first), or null to take them out. */
+  setRead: (playerId: string, place: number | null) => void;
+  /** What the play is good against, or your own notes. */
+  setNote: (key: 'goodAgainst' | 'notes', text: string) => void;
   toggleLibrary: () => void;
   closeLibrary: () => void;
   toggleEditMode: () => void;
@@ -98,7 +105,7 @@ export const usePlayStore = create<PlayStoreState>((set, get) => ({
   selectedPlayerId: null,
   timelineZoom: DEFAULT_TIMELINE_ZOOM,
   snapEnabled: true,
-  drawerOpen: true,
+  drawerOpen: false,
   selectedSegment: null,
   libraryOpen: false,
   showRoutes: true,
@@ -159,22 +166,25 @@ export const usePlayStore = create<PlayStoreState>((set, get) => ({
   updateSegmentTimes: (playerId, segmentId, times) =>
     set((state) => {
       const play = updateSegmentTimesInPlay(state.play, playerId, segmentId, times);
-      return play === state.play ? state : { play };
+      return play === state.play ? state : { play: redrawManTracks(play) };
     }),
 
   updateWaypoint: (playerId, segmentId, waypointIndex, point) =>
     set((state) => {
       const play = updateWaypointInPlay(state.play, playerId, segmentId, waypointIndex, point);
-      return play === state.play ? state : { play };
+      return play === state.play ? state : { play: redrawManTracks(play) };
     }),
 
   setUnit: (unit) => set((state) => ({ play: { ...state.play, unit } })),
+
+  setRead: (playerId, place) => set((state) => ({ play: withRead(state.play, playerId, place) })),
+
+  setNote: (key, text) => set((state) => ({ play: { ...state.play, [key]: text } })),
 
   toggleRoutes: () => set((state) => ({ showRoutes: !state.showRoutes })),
 
   toggleLibrary: () =>
     set((state) => ({
-      screen: 'studio',
       libraryOpen: !state.libraryOpen,
       editMode: false,
       editingPlayerId: null,
@@ -202,7 +212,11 @@ export const usePlayStore = create<PlayStoreState>((set, get) => ({
   flipPlay: () => set((state) => ({ play: flipPlayHorizontal(state.play) })),
 
   duplicatePlay: () =>
-    set((state) => ({ play: duplicatePlayDoc(state.play), selectedSegment: null })),
+    set((state) => ({
+      // The copy gets a new id, so the guide no longer knows it: keep its description.
+      play: { ...duplicatePlayDoc(state.play), goodAgainst: goodAgainst(state.play) },
+      selectedSegment: null,
+    })),
 
   setNotice: (kind, text) =>
     set((state) => ({ notice: { id: (state.notice?.id ?? 0) + 1, kind, text } })),

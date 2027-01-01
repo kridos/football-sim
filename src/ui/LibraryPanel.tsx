@@ -1,161 +1,113 @@
-import { useState } from 'react';
-import { LEARN_CARDS } from '../data/learn';
-import { SPECIAL_PLAYS } from '../data/specialTeams';
-import {
-  STARTER_CONCEPTS,
-  STARTER_COVERAGES,
-  buildDefenseCall,
-  buildStarterPlay,
-  faceCoverage,
-  identifyStarter,
-  type StarterConceptId,
-  type StarterCoverage,
-} from '../data/starterPlays';
+import { useEffect, useMemo, useState } from 'react';
+import { GUIDE_GROUPS, matchup } from '../data/guide';
+import { LEARN_CARDS, type LearnCard } from '../data/learn';
+import { STARTER_COVERAGES, buildDefenseCall, buildStarterPlay, identifyStarter, type StarterConceptId, type StarterCoverage } from '../data/starterPlays';
+import { lessonDiagram } from '../learn/lessonDiagram';
+import { PlayDiagramSvg } from '../playbook/PlayDiagramSvg';
 import { usePlayStore } from '../store/playStore';
 import { playUnit, type PlayUnit } from '../types/play';
+import { SECONDARY, SELECT } from './controls';
 import { UnitTabs } from './UnitTabs';
 
-const SELECT =
-  'h-7 min-w-0 flex-1 rounded-lg bg-slate-900 px-2 text-[11px] font-semibold text-slate-100 ring-1 ring-white/10 outline-none focus:ring-emerald-400/50';
+function PlayTile({ card, note, active, onPick }: { card: LearnCard; note?: string; active: boolean; onPick: () => void }) {
+  const diagram = useMemo(() => lessonDiagram(card.build(), card.unit), [card]);
+  return (
+    <button
+      type="button"
+      data-library-item={card.id}
+      onClick={onPick}
+      aria-pressed={active}
+      className={`flex flex-col overflow-hidden rounded-md text-left transition-colors ${
+        active ? 'bg-plum-800 outline-3 outline-gold-400' : 'bg-plum-900 hover:bg-plum-800'
+      }`}
+    >
+      <PlayDiagramSvg play={diagram} showLabels={false} title={`${card.name} diagram`} className="w-full" />
+      <span className="block w-full p-3">
+        <span className="flex items-baseline justify-between gap-2">
+          <span className="font-display text-lg font-bold leading-tight text-white">{card.name}</span>
+          {note ? <span className="shrink-0 text-xs font-semibold text-green-300">{note}</span> : null}
+        </span>
+        <span className="mt-1 block text-[13px] leading-snug text-plum-200">{card.what}</span>
+      </span>
+    </button>
+  );
+}
 
-/**
- * Studio play library with a section per unit. In Offense you pick a concept
- * and the coverage it faces; in Defense you pick a coverage and the concept it
- * has to stop. Special Teams plays come with both sides set.
- */
+/** The play picker: every play as a picture, grouped by type, like calling a play in the huddle. */
 export function LibraryPanel() {
   const play = usePlayStore((state) => state.play);
   const setPlay = usePlayStore((state) => state.setPlay);
   const closeLibrary = usePlayStore((state) => state.closeLibrary);
-  const active = identifyStarter(play.id);
-  const activeUnit = playUnit(play);
-  const [unit, setUnit] = useState<PlayUnit>(activeUnit);
+  const starter = identifyStarter(play.id);
+  const [unit, setUnit] = useState<PlayUnit>(playUnit(play));
   const [coverage, setCoverage] = useState<StarterCoverage>(
-    active?.coverage ?? STARTER_COVERAGES.find((c) => c === play.coverageTag) ?? 'Cover 2',
+    starter?.coverage ?? STARTER_COVERAGES.find((c) => c === play.coverageTag) ?? 'Cover 3',
   );
-  const [conceptId, setConceptId] = useState<StarterConceptId>(active?.conceptId ?? 'flood');
+  const cards = LEARN_CARDS.filter((card) => card.unit === unit);
 
-  const pickOffense = (id: StarterConceptId) => {
-    setConceptId(id);
-    setPlay(buildStarterPlay(id, coverage));
-  };
-  const pickDefense = (next: StarterCoverage) => {
-    setCoverage(next);
-    setPlay(buildDefenseCall(next, conceptId));
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') closeLibrary();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [closeLibrary]);
+
+  const pick = (card: LearnCard) => {
+    setPlay(
+      card.unit === 'offense'
+        ? buildStarterPlay(card.id as StarterConceptId, coverage)
+        : card.unit === 'defense'
+          ? buildDefenseCall(card.id as StarterCoverage, starter?.conceptId ?? 'flood')
+          : card.build(),
+    );
+    closeLibrary();
   };
 
-  const items =
-    unit === 'offense'
-      ? STARTER_CONCEPTS.map((c) => ({
-          id: c.id as string,
-          name: c.name,
-          tag: c.category as string,
-          summary: c.summary,
-          active: activeUnit === 'offense' && active?.conceptId === c.id,
-          pick: () => pickOffense(c.id),
-        }))
-      : unit === 'defense'
-        ? STARTER_COVERAGES.map((c) => {
-            const card = LEARN_CARDS.find((l) => l.unit === 'defense' && l.id === c)!;
-            return {
-              id: c as string,
-              name: c as string,
-              tag: card.tag,
-              summary: card.what,
-              active: activeUnit === 'defense' && active?.coverage === c,
-              pick: () => pickDefense(c),
-            };
-          })
-        : SPECIAL_PLAYS.map((p) => ({
-            id: p.id as string,
-            name: p.name,
-            tag: 'kick',
-            summary: p.summary,
-            active: play.id === `special-${p.id}`,
-            pick: () => setPlay(p.build()),
-          }));
+  const isActive = (card: LearnCard) =>
+    playUnit(play) === card.unit &&
+    (card.unit === 'offense' ? starter?.conceptId : card.unit === 'defense' ? starter?.coverage : play.id.replace('special-', '')) === card.id;
 
   return (
-    <aside
-      aria-label="Play library"
-      className="tl-scroll absolute left-3 top-3 z-20 max-h-[calc(100%-1.5rem)] w-[300px] max-w-[calc(100%-1.5rem)] overflow-y-auto rounded-xl border border-slate-700/80 bg-slate-950/90 p-3 shadow-2xl backdrop-blur"
-    >
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <h2 className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-300">Play Library</h2>
-        <button
-          type="button"
-          onClick={closeLibrary}
-          aria-label="Close play library"
-          className="flex h-6 w-6 items-center justify-center rounded-md bg-slate-900 text-sm font-bold text-slate-400 ring-1 ring-white/10 transition hover:bg-slate-800 hover:text-white"
-        >
-          ×
-        </button>
-      </div>
-
-      <UnitTabs value={unit} onChange={setUnit} label="Library section" />
-
-      {unit === 'offense' ? (
-        <label className="mt-2 flex items-center gap-2 text-[11px] text-slate-400">
-          Against
-          <select
-            className={SELECT}
-            value={coverage}
-            onChange={(event) => {
-              const next = event.target.value as StarterCoverage;
-              setCoverage(next);
-              // Keeps the user's route edits on the play that is open.
-              if (activeUnit === 'offense') setPlay(faceCoverage(play, next));
-            }}
-          >
-            {STARTER_COVERAGES.map((c) => (
-              <option key={c}>{c}</option>
-            ))}
-          </select>
-        </label>
-      ) : null}
-      {unit === 'defense' ? (
-        <label className="mt-2 flex items-center gap-2 text-[11px] text-slate-400">
-          Against
-          <select
-            className={SELECT}
-            value={conceptId}
-            onChange={(event) => {
-              const next = event.target.value as StarterConceptId;
-              setConceptId(next);
-              if (activeUnit === 'defense') setPlay(buildDefenseCall(coverage, next));
-            }}
-          >
-            {STARTER_CONCEPTS.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        </label>
-      ) : null}
-
-      <div className="mt-2 space-y-1.5">
-        {items.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            data-library-item={item.id}
-            onClick={item.pick}
-            aria-pressed={item.active}
-            className={`block w-full rounded-lg border p-2 text-left transition ${
-              item.active
-                ? 'border-emerald-400/50 bg-emerald-400/[0.08]'
-                : 'border-slate-800 bg-slate-900/60 hover:border-slate-600 hover:bg-slate-800/70'
-            }`}
-          >
-            <span className="flex items-baseline justify-between gap-2">
-              <span className="text-xs font-semibold text-slate-100">{item.name}</span>
-              <span className="shrink-0 text-[10px] text-slate-400">{item.tag}</span>
-            </span>
-            <span className="mt-0.5 block text-[10px] leading-snug text-slate-400">{item.summary}</span>
+    <section aria-label="Choose a play" className="tl-scroll absolute inset-0 z-20 overflow-y-auto bg-plum-950 px-4 pb-8">
+      <div className="mx-auto max-w-6xl">
+        <div className="sticky top-0 z-10 flex flex-wrap items-center gap-3 bg-plum-950 py-3">
+          <h2 className="mr-2 text-2xl font-bold text-white">Choose a play</h2>
+          <UnitTabs value={unit} onChange={setUnit} label="Type of play" />
+          {unit === 'offense' ? (
+            <label className="flex items-center gap-2 text-sm text-plum-300">
+              against
+              <select className={SELECT} value={coverage} onChange={(event) => setCoverage(event.target.value as StarterCoverage)}>
+                {STARTER_COVERAGES.map((c) => (
+                  <option key={c}>{c}</option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+          <button type="button" onClick={closeLibrary} className={`${SECONDARY} ml-auto`}>
+            Close
           </button>
-        ))}
+        </div>
+        {GUIDE_GROUPS.map((group) => {
+          const tiles = cards.filter((card) => group.ids.includes(card.id));
+          return tiles.length === 0 ? null : (
+            <section key={group.title} className="mt-4">
+              <h3 className="text-lg font-bold text-plum-100">{group.title}</h3>
+              <div className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {tiles.map((card) => (
+                  <PlayTile
+                    key={card.id}
+                    card={card}
+                    note={unit === 'offense' && matchup(card.id as StarterConceptId, coverage).grade === 'good' ? 'Good call' : undefined}
+                    active={isActive(card)}
+                    onPick={() => pick(card)}
+                  />
+                ))}
+              </div>
+            </section>
+          );
+        })}
       </div>
-    </aside>
+    </section>
   );
 }

@@ -24,6 +24,7 @@ export const SAMPLE_PLAY: PlayDocument = {
   snapTime: 2.0,
   duration: 6.0,
   coverageTag: 'Cover 2',
+  reads: ['wr3', 'wr1', 'te', 'wr2', 'rb'],
   events: [
     { id: 'ev-snap', time: 2.0, type: 'SNAP' },
     { id: 'ev-window-start', time: 3.4, type: 'THROW_WINDOW_START' },

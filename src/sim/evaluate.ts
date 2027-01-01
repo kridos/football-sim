@@ -248,18 +248,19 @@ function evaluatePlayer(player: CompiledPlayer, track: PlayerTrack, t: number): 
   };
 }
 
+/** Sample one player. Much cheaper than the whole play when that is all you need. */
+export function evaluatePlayerAtTime(play: PlayDocument, id: string, time: number): PlayerFrame | undefined {
+  const player = getCompiledPlay(play).players.find((p) => p.track.id === id);
+  return player && evaluatePlayer(player, player.track, time);
+}
+
 /** Sample every player's position and facing at time t (seconds on the play timeline). */
 export function evaluatePlayAtTime(play: PlayDocument, time: number): PlayFrame {
   const compiled = getCompiledPlay(play);
   const t = Number.isFinite(time) ? time : 0;
 
-  // Keep the original order (offense, then defense) for stable rendering.
-  const order = new Map<string, number>();
-  [...play.offense, ...play.defense].forEach((track, index) => order.set(track.id, index));
-
-  const players = compiled.players
-    .map((player) => evaluatePlayer(player, player.track, t))
-    .sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
+  // Always offense, then defense, for stable rendering.
+  const players = compiled.players.map((player) => evaluatePlayer(player, player.track, t));
 
   const phase: PlayPhase = t < play.snapTime ? 'pre-snap' : t >= play.duration ? 'ended' : 'live';
   const firedEvents = compiled.events.filter((event) => event.time <= t);

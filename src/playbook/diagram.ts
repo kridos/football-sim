@@ -1,4 +1,5 @@
 import { getCompiledPlay } from '../sim/evaluate';
+import { playReads, readName } from '../data/reads';
 import { FIELD } from '../sim/units';
 import { playUnit, type PlayDocument, type SegmentType, type TeamSide, type Vec2 } from '../types/play';
 
@@ -122,13 +123,15 @@ export function pointsAttr(points: [number, number][]): string {
  * "WR1: stem 2.0–2.9s → 6.8 yd · break 2.9–3.5s → 6.0 yd".
  */
 export function assignmentLines(play: PlayDocument): string[] {
+  const reads = playReads(play);
   return (playUnit(play) === 'defense' ? play.defense : play.offense).map((track) => {
     const steps = track.segments.map((segment) => {
       const last = segment.waypoints[segment.waypoints.length - 1];
       const end = last ? ` → ${last[1].toFixed(1)} yd` : '';
       return `${segment.type} ${segment.startTime.toFixed(1)}–${segment.endTime.toFixed(1)}s${end}`;
     });
-    return `${track.label}: ${steps.length > 0 ? steps.join(' · ') : 'no route'}`;
+    const read = readName(play, reads.indexOf(track.id));
+    return `${track.label}${read ? ` (${read})` : ''}: ${steps.length > 0 ? steps.join(' · ') : 'no route'}`;
   });
 }
 

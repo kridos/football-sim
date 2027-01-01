@@ -1,10 +1,11 @@
 import { createPortal } from 'react-dom';
+import { goodAgainst } from '../data/guide';
 import { unitLabel } from '../data/learn';
 import { groupByUnit, type PlaybookDocument } from '../data/playbookIO';
 import { TEAM_LABEL } from '../data/teams';
 import { assignmentLines } from '../playbook/diagram';
 import { PlayDiagramSvg } from '../playbook/PlayDiagramSvg';
-import { playUnit } from '../types/play';
+import { ownSide, playTitle, playUnit } from '../types/play';
 
 /**
  * Printable playbook preview.
@@ -69,16 +70,16 @@ export function PrintPreview({ playbook, onClose }: { playbook: PlaybookDocument
             <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-slate-500">Contents</div>
             {playbook.entries.length === 0 ? (
               <p className="mt-2 text-sm text-slate-500">
-                No plays yet. Use "Add current play" to save plays, then print them again.
+                No plays yet. Use "Save to playbook" to save plays, then print them again.
               </p>
             ) : (
               <ol className="mt-2 space-y-1.5">
                 {entries.map((entry, index) => (
                   <li key={entry.id} className="flex items-baseline gap-2 text-sm">
                     <span className="w-6 font-bold text-[#4B2E83]">{index + 1}.</span>
-                    <span className="font-semibold text-slate-900">{entry.play.name}</span>
+                    <span className="font-semibold text-slate-900">{playTitle(entry.play)}</span>
                     <span className="ml-auto text-xs text-slate-500">
-                      {unitLabel(playUnit(entry.play))} · {entry.play.coverageTag}
+                      {unitLabel(playUnit(entry.play))}
                     </span>
                   </li>
                 ))}
@@ -87,7 +88,7 @@ export function PrintPreview({ playbook, onClose }: { playbook: PlaybookDocument
           </div>
 
           <div className="mt-auto flex items-center justify-between text-[10px] text-slate-400">
-            <span>Purple = offense · Gold = defense</span>
+            <span>{date}</span>
             <span>Made with Gridiron Studio</span>
           </div>
         </article>
@@ -96,31 +97,36 @@ export function PrintPreview({ playbook, onClose }: { playbook: PlaybookDocument
         {entries.map((entry, index) => {
           const play = entry.play;
           return (
-            <article key={entry.id} className={PAGE} aria-label={`Play ${index + 1}: ${play.name}`}>
+            <article key={entry.id} className={PAGE} aria-label={`Play ${index + 1}: ${playTitle(play)}`}>
               <header className="flex items-end justify-between gap-3 border-b-2 border-[#4B2E83] pb-2">
                 <div className="min-w-0">
                   <div className="text-[10px] font-bold uppercase tracking-[0.25em] text-[#4B2E83]">
                     {unitLabel(playUnit(play))} · Play {index + 1}
                   </div>
-                  <h2 className="truncate text-2xl font-black leading-tight text-slate-900">{play.name}</h2>
+                  <h2 className="truncate text-2xl font-black leading-tight text-slate-900">{playTitle(play)}</h2>
                 </div>
-                <div className="shrink-0 text-right text-[11px] text-slate-500">
-                  <div className="font-bold uppercase tracking-wider text-slate-700">{play.coverageTag}</div>
-                  <div>
-                    {play.category} · snap at {play.snapTime.toFixed(1)} s
-                  </div>
-                </div>
+                <div className="shrink-0 text-right text-[11px] text-slate-500">snap at {play.snapTime.toFixed(1)} s</div>
               </header>
 
-              <div className="mt-3 flex h-[5.5in] items-center justify-center">
+              <div className="mt-3 flex h-[4.6in] items-center justify-center">
                 <PlayDiagramSvg
                   play={play}
+                  side={ownSide(play)}
                   theme="paper"
                   liveTime={null}
                   className="h-full w-full"
-                  title={`${play.name} diagram`}
+                  title={`${playTitle(play)} diagram`}
                 />
               </div>
+
+              {[['Good against', goodAgainst(play)], ['Notes', play.notes ?? '']].map(([heading, text]) =>
+                text.trim() ? (
+                  <section key={heading} className="mt-3">
+                    <h3 className="text-xs font-bold text-slate-900">{heading}</h3>
+                    <p className="mt-0.5 max-h-[1.1in] overflow-hidden whitespace-pre-line text-[11px] leading-snug text-slate-800">{text}</p>
+                  </section>
+                ) : null,
+              )}
 
               <section className="mt-3">
                 <h3 className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-500">Assignments</h3>
@@ -134,7 +140,7 @@ export function PrintPreview({ playbook, onClose }: { playbook: PlaybookDocument
               </section>
 
               <footer className="mt-auto flex items-center justify-between pt-2 text-[10px] text-slate-400">
-                <span>Washington Huskies offense (purple) vs defense (gold)</span>
+                <span>{TEAM_LABEL}</span>
                 <span>
                   {playbook.name} · {index + 1} / {playbook.entries.length}
                 </span>

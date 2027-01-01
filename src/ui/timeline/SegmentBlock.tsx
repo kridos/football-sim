@@ -84,7 +84,7 @@ export function SegmentBlock({ playerId, segment, pxPerSec, selected }: SegmentB
       onPointerMove={onMove}
       onPointerUp={endDrag}
       onPointerCancel={endDrag}
-      className={`group absolute top-[3px] bottom-[3px] flex cursor-grab touch-none select-none items-center overflow-hidden rounded-md border text-[10px] font-semibold uppercase tracking-wide text-slate-100 shadow-sm hover:z-10 hover:brightness-125 active:cursor-grabbing ${
+      className={`group absolute top-[3px] bottom-[3px] flex cursor-grab touch-none select-none items-center overflow-hidden rounded-md border text-xs font-semibold text-plum-100 shadow-sm hover:z-10 hover:brightness-125 active:cursor-grabbing ${
         selected ? 'z-10 ring-2 ring-white/80' : ''
       }`}
       style={{

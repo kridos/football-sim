@@ -35,6 +35,9 @@ const CATEGORIES: readonly PlayCategory[] = ['pass', 'run', 'play-action', 'scre
 const COVERAGE_TAGS: readonly CoverageTag[] = ['Cover 0', 'Cover 1', 'Cover 2', 'Cover 3', 'Cover 4', 'Man', 'Blitz', 'Custom'];
 const TEAM_SIDES: readonly TeamSide[] = ['offense', 'defense'];
 
+/** Longest note on a play, in characters. */
+export const MAX_NOTE = 2000;
+
 class PlayParseError extends Error {}
 
 function fail(message: string): never {
@@ -145,6 +148,18 @@ export function validatePlay(value: unknown): PlayParseResult {
 
     const events = value.events.map((event, i) => parseEvent(event, `events[${i}]`));
 
+    const reads = value.reads;
+    if (reads !== undefined) {
+      if (!Array.isArray(reads) || !reads.every((id) => offense.some((t) => t.id === id)) || new Set(reads).size !== reads.length) {
+        fail('reads must list offense player ids, each at most once.');
+      }
+    }
+
+    for (const key of ['goodAgainst', 'notes'] as const) {
+      const text = value[key];
+      if (text !== undefined && (typeof text !== 'string' || text.length > MAX_NOTE)) fail(`${key} must be text of at most ${MAX_NOTE} characters.`);
+    }
+
     return {
       ok: true,
       play: {
@@ -160,6 +175,9 @@ export function validatePlay(value: unknown): PlayParseResult {
         defense,
         events,
         coverageTag: value.coverageTag,
+        ...(reads !== undefined && { reads: [...(reads as string[])] }),
+        ...(value.goodAgainst !== undefined && { goodAgainst: value.goodAgainst as string }),
+        ...(value.notes !== undefined && { notes: value.notes as string }),
       },
     };
   } catch (error) {

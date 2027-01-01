@@ -1,9 +1,10 @@
 import { useMemo, useRef } from 'react';
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
 import { HUSKIES_DARK, HUSKIES_GOLD, HUSKIES_GOLD_BRIGHT, HUSKIES_PURPLE } from '../data/teams';
-import { evaluatePlayAtTime } from '../sim/evaluate';
+import { READ_COLORS, READ_COLORS_PAPER, playReads, readColor } from '../data/reads';
+import { evaluateWithContact } from '../sim/contact';
 import { FIELD } from '../sim/units';
-import type { PlayDocument, Vec2 } from '../types/play';
+import type { PlayDocument, TeamSide, Vec2 } from '../types/play';
 import {
   arrowHead,
   buildDiagramRoutes,
@@ -21,9 +22,11 @@ import {
  *    gold = defense), with jersey numbers and position labels.
  *  - Routes use the same compiled curves as the 3D scene and end in arrowheads.
  *    Defense routes and pre-snap motion are dashed.
+ *  - Receivers in the read order get the color and number of their read.
  *  - interactive: click a dot to select a player, click a route segment to
  *    highlight it, drag a ring to move a waypoint.
  *  - liveTime: small markers show where every player is at that play time.
+ *  - side: leave the other team out.
  *  - theme 'paper' is the ink-friendly version used on printed playbook pages.
  */
 
@@ -42,6 +45,7 @@ const THEME = {
     number: 'rgba(248,250,252,0.45)',
     los: '#fbbf24',
     losText: '#fde68a',
+    readColors: READ_COLORS,
     offenseLine: '#f5f3ff',
     defenseLine: '#fde68a',
     motionLine: '#d8b4fe',
@@ -74,6 +78,7 @@ const THEME = {
     number: '#64748b',
     los: '#b45309',
     losText: '#b45309',
+    readColors: READ_COLORS_PAPER,
     offenseLine: HUSKIES_PURPLE,
     defenseLine: '#a16207',
     motionLine: '#7c3aed',
@@ -109,6 +114,8 @@ export interface PlayDiagramSvgProps {
   /** Playhead time for live player markers. Null / undefined hides them. */
   liveTime?: number | null;
   showLabels?: boolean;
+  /** Draw only this team, as on a playbook page. */
+  side?: TeamSide;
   title?: string;
   className?: string;
   style?: CSSProperties;
@@ -131,7 +138,8 @@ const HALF = FIELD.halfWidthYds;
 const QUIET_LABELS = new Set(['lt', 'lg', 'c', 'rg', 'rt', 'de1', 'dt1', 'dt2', 'de2']);
 
 export function PlayDiagramSvg({
-  play,
+  play: whole,
+  side,
   theme = 'turf',
   selectedPlayerId = null,
   selectedSegment = null,
@@ -146,14 +154,19 @@ export function PlayDiagramSvg({
   style,
 }: PlayDiagramSvgProps) {
   const palette = THEME[theme];
+  const play = useMemo(
+    () => (side ? { ...whole, [side === 'offense' ? 'defense' : 'offense']: [] } : whole),
+    [whole, side],
+  );
   const view = useMemo(() => computeDiagramView(play), [play]);
   const clipId = `diagram-clip-${view.width}-${view.height}-${theme}`;
   const routes = useMemo(() => buildDiagramRoutes(play, view), [play, view]);
+  const reads = playReads(play);
   const tracks = useMemo(() => [...play.offense, ...play.defense], [play.offense, play.defense]);
   const selectedTrack = selectedPlayerId ? tracks.find((t) => t.id === selectedPlayerId) ?? null : null;
   const ghosts = useMemo(
-    () => (liveTime === null ? null : evaluatePlayAtTime(play, liveTime).players),
-    [play, liveTime],
+    () => (liveTime === null ? null : evaluateWithContact(whole, liveTime).players.filter((p) => !side || p.side === side)),
+    [whole, side, liveTime],
   );
 
   const svgRef = useRef<SVGSVGElement | null>(null);
@@ -294,11 +307,10 @@ export function PlayDiagramSvg({
             selectedSegment?.playerId === route.playerId && selectedSegment.segmentId === route.segmentId;
           const color = isSelectedSegment
             ? palette.selectedLine
-            : route.side === 'offense'
-              ? route.type === 'motion'
-                ? palette.motionLine
-                : palette.offenseLine
-              : palette.defenseLine;
+            : route.side === 'defense'
+              ? palette.defenseLine
+              : readColor(reads, route.playerId, palette.readColors) ??
+                (route.type === 'motion' ? palette.motionLine : palette.offenseLine);
           const dashed = route.side === 'defense' || route.type === 'motion';
           const width = isSelectedSegment ? 0.6 : isSelectedPlayer ? 0.48 : 0.34;
           const opacity = route.side === 'offense' ? palette.offenseOpacity : palette.defenseOpacity;
@@ -334,6 +346,28 @@ export function PlayDiagramSvg({
                   }}
                 />
               ) : null}
+            </g>
+          );
+        })}
+
+        {/* Read number at the end of each route */}
+        {reads.map((id, index) => {
+          const end = routes.filter((route) => route.playerId === id).at(-1)?.points.at(-1);
+          if (!end) return null;
+          return (
+            <g key={`read-${id}`} data-read={id} style={{ pointerEvents: 'none', userSelect: 'none' }}>
+              <circle cx={end[0]} cy={end[1] - 1.5} r={1.15} fill={palette.readColors[index]} />
+              <text
+                x={end[0]}
+                y={end[1] - 1.45}
+                textAnchor="middle"
+                dominantBaseline="central"
+                fontSize={1.5}
+                fontWeight={900}
+                fill={theme === 'paper' ? '#ffffff' : '#0b1020'}
+              >
+                {index + 1}
+              </text>
             </g>
           );
         })}

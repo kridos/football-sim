@@ -147,7 +147,7 @@ describe('field markings and assignments', () => {
     expect(lines[0]).toContain('QB:');
     expect(lines[0]).toContain('dropback 2.0–3.5s');
     expect(lines[0]).toContain('-8.5 yd');
-    const wr1 = lines.find((line) => line.startsWith('WR1:'))!;
+    const wr1 = lines.find((line) => line.startsWith('WR1 (2nd read):'))!;
     expect(wr1).toContain('stem 2.0–2.9s');
     expect(wr1).toContain('→ 6.8 yd');
     expect(wr1.split(' · ')).toHaveLength(3);
